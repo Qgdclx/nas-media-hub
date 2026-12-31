@@ -1,0 +1,43 @@
+services:
+  nas-hub:
+    build: .
+    container_name: nas-hub
+    network_mode: host
+    pid: host
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Shanghai
+      - PORT=29529
+      - HUB_PASSWORD=change_me_strong_password
+      - NAS_DOMAIN=your-nas.example.com
+      - CMS_BASE=http://127.0.0.1:29527
+      - CMS_USER=admin
+      - CMS_PASS=change_me
+      - PROXY_BASE=http://127.0.0.1:29528
+      - QB_BASE=http://127.0.0.1:18080
+      - MP_BASE=http://127.0.0.1:23001
+      - MP_DIR=/mp-dir
+      - TISSUE_BASE=http://127.0.0.1:9193
+      - TISSUE_DIR=/tissue-config
+      - MDC_BASE=http://127.0.0.1:29208
+      - MDC_DIR=/mdc-config
+      - CLASH_BASE=http://127.0.0.1:9999
+      - CMS_DB=/cms-config/cms-online.db
+      - MEDIA_DIR=/media
+      - MEDIA_HOST_DIR=/path/to/media
+      - CD2_DIR=/cd2
+      - CD2_SUB=115open
+      - TRIM_DB=/trimdb/trimmedia.db
+      - DATA_DIR=/data
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data
+      # 按需取消注释并替换为你 NAS 的实际路径
+      # - /path/to/cms/config:/cms-config:ro
+      # - /path/to/media:/media:rw
+      # - /path/to/clouddrive2/media:/cd2:ro
+      # - /path/to/moviepilot:/mp-dir:ro
+      # - /path/to/tissue:/tissue-config:ro
+      # - /path/to/mdc:/mdc-config:ro
+      # - /etc/ShellCrash:/etc/ShellCrash:rw
+      # - /tmp/ShellCrash:/tmp/ShellCrash:rw

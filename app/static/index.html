@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAS Hub · 聚合控制台</title>
+  <link rel="stylesheet" href="/style.css?v=1.8.1" />
+</head>
+<body>
+  <!-- Login Overlay -->
+  <div id="login-overlay" class="login-overlay hidden">
+    <div class="login-card">
+      <div class="login-head">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="4" width="18" height="6" rx="2"/>
+            <rect x="3" y="14" width="18" height="6" rx="2"/>
+            <circle cx="7" cy="7" r="1" fill="currentColor"/>
+            <circle cx="7" cy="17" r="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1>NAS Hub</h1>
+          <p>飞牛影音 · 找片 / 转存 / 刮削 / 代理聚合控制台</p>
+        </div>
+      </div>
+      <form id="login-form">
+        <label for="login-password">访问密码</label>
+        <input id="login-password" type="password" placeholder="输入访问密码" autocomplete="current-password" required />
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">登录</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Workspace Container -->
+  <div id="app-shell" class="app-wrap hidden">
+    <!-- Minimal Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="brand-btn" id="btn-go-home" title="返回首页">
+          <span class="brand-mark-sm" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="6" rx="1.8"/>
+              <rect x="3" y="14" width="18" height="6" rx="1.8"/>
+              <circle cx="7" cy="7" r="1" fill="currentColor"/>
+              <circle cx="7" cy="17" r="1" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="brand-name">NAS Hub</span>
+        </button>
+        <nav class="top-nav" id="top-nav">
+          <button class="top-nav-btn active" data-view="home">总览</button>
+          <button class="top-nav-btn" data-view="tissue">Tissue 找片</button>
+          <button class="top-nav-btn" data-view="transfer">CMS 转存</button>
+          <button class="top-nav-btn" data-view="mdc">MDC 刮削</button>
+          <button class="top-nav-btn" data-view="proxy">strm-proxy</button>
+          <button class="top-nav-btn" data-view="pipeline">流水线守护</button>
+          <button class="top-nav-btn" data-view="vpn">VPN 监控</button>
+          <button class="top-nav-btn" data-view="qb">qB 下载</button>
+          <button class="top-nav-btn" data-view="mp">MP 影视</button>
+          <button class="top-nav-btn" data-view="search">媒体库查重</button>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <span class="svc-dot-pill" id="pill-tissue"><i class="status-dot"></i>Tissue</span>
+        <span class="svc-dot-pill" id="pill-cms"><i class="status-dot"></i>CMS</span>
+        <span class="svc-dot-pill" id="pill-mdc"><i class="status-dot"></i>MDC</span>
+        <span class="svc-dot-pill" id="pill-proxy"><i class="status-dot"></i>Proxy</span>
+        <span class="svc-dot-pill" id="pill-vpn"><i class="status-dot"></i>VPN</span>
+        <span class="svc-dot-pill" id="pill-qb"><i class="status-dot"></i>qB</span>
+        <span class="svc-dot-pill" id="pill-mp"><i class="status-dot"></i>MP</span>
+        <button class="icon-btn" id="btn-theme-toggle" title="切换浅色 / 深色主题" aria-label="切换主题">
+          <svg id="icon-theme" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+        <button class="btn btn-ghost btn-sm hidden" id="btn-logout">退出</button>
+      </div>
+    </header>
+
+    <!-- ================= VIEW 0: HOME (2x3 WIREFRAME) ================= -->
+    <section id="view-home" class="view-panel active">
+      <!-- Top Wide Hero: 性能仪表盘 -->
+      <div class="perf-hero">
+        <div class="perf-hero-head">
+          <div class="perf-hero-title-wrap">
+            <h1>性能仪表盘</h1>
+            <span class="perf-host-meta" id="perf-host-meta">正在读取宿主机硬件信息...</span>
+          </div>
+          <div class="perf-hero-right">
+            <span class="perf-uptime" id="perf-uptime">运行时间 --</span>
+            <span class="perf-live-tag"><i class="live-dot"></i>2s 实时采样</span>
+          </div>
+        </div>
+
+        <div class="perf-metrics-grid">
+          <div class="perf-block">
+            <div class="perf-block-top">
+              <span class="perf-label">处理器 CPU</span>
+              <span class="perf-chip" id="perf-cpu-temp">-- °C</span>
+            </div>
+            <div class="perf-value-row">
+              <span class="perf-big-num" id="perf-cpu-pct">0.0%</span>
+              <div class="sparkline-box" id="spark-cpu"></div>
+            </div>
+            <div class="meter-track"><div class="meter-fill fill-ink" id="bar-cpu" style="width:0%"></div></div>
+            <div class="perf-foot" id="perf-cpu-load">负载 0.00 / 0.00 / 0.00</div>
+          </div>
+
+          <div class="perf-block">
+            <div class="perf-block-top">
+              <span class="perf-label">系统内存</span>
+              <span class="perf-chip" id="perf-mem-avail">可用 --</span>
+            </div>
+            <div class="perf-value-row">
+              <span class="perf-big-num" id="perf-mem-pct">0.0%</span>
+              <span class="perf-sub-stat" id="perf-mem-ratio">-- / --</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill fill-teal" id="bar-mem" style="width:0%"></div></div>
+            <div class="perf-foot" id="perf-mem-cache">缓存 --</div>
+          </div>
+
+          <div class="perf-block">
+            <div class="perf-block-top">
+              <span class="perf-label">物理网卡流量</span>
+              <span class="perf-chip" id="perf-net-iface">--</span>
+            </div>
+            <div class="perf-net-row">
+              <div class="net-dir">
+                <span class="net-arrow down">↓ 下行</span>
+                <strong class="net-val" id="perf-net-rx">0 B/s</strong>
+              </div>
+              <div class="net-dir">
+                <span class="net-arrow up">↑ 上行</span>
+                <strong class="net-val" id="perf-net-tx">0 B/s</strong>
+              </div>
+            </div>
+            <div class="sparkline-wide" id="spark-net"></div>
+            <div class="perf-foot" id="perf-net-note">外网播放走 302 直连，上行保持低位</div>
+          </div>
+
+          <div class="perf-block">
+            <div class="perf-block-top">
+              <span class="perf-label">媒体存储 (/media)</span>
+              <span class="perf-chip" id="perf-disk-pct">--%</span>
+            </div>
+            <div class="perf-value-row">
+              <span class="perf-big-num perf-med-num" id="perf-disk-used">--</span>
+              <span class="perf-sub-stat" id="perf-disk-total">/ --</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill fill-stone" id="bar-disk" style="width:0%"></div></div>
+            <div class="perf-foot" id="perf-proxy-brief">strm-proxy 缓存 -- / 48 块 · 403: 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom 2x3 Rounded Feature Tiles -->
+      <div class="feature-grid">
+        <!-- Row 1, Tile 1: Tissue -->
+        <article class="feature-tile" data-open-view="tissue" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M7 8h10M7 12h6M7 16h8"/>
+              </svg>
+            </div>
+            <span class="tile-status-badge" id="tile-tissue-badge">检测中</span>
+          </div>
+          <div class="tile-body">
+            <h3>Tissue 找片与订阅</h3>
+            <p>热门榜单、番号搜索与订阅管理，自动标注入库状态，磁力一键推送到 CMS 转存。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric" id="tile-tissue-sites">-- 个站点</span>
+            <span class="tile-metric-muted" id="tile-tissue-subs">-- 条订阅</span>
+          </div>
+        </article>
+
+        <!-- Row 1, Tile 2: CMS Transfer -->
+        <article class="feature-tile" data-open-view="transfer" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M12 3v12m0 0l-4-4m4 4l4-4"/>
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+            </div>
+            <span class="tile-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="tile-body">
+            <h3>CMS 智能转存</h3>
+            <p>磁力、ED2K 与 115 分享链接批量查重转存，入库前自动比对媒体库与历史队列。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric" id="tile-transfer-dir">目录：加载中...</span>
+            <span class="tile-metric-muted" id="tile-transfer-count">-- 条历史</span>
+          </div>
+        </article>
+
+        <!-- Row 1, Tile 3: MDC Scrape -->
+        <article class="feature-tile" data-open-view="mdc" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M4 7h16M4 12h16M4 17h10"/>
+                <circle cx="18" cy="17" r="2"/>
+              </svg>
+            </div>
+            <span class="tile-status-badge" id="tile-mdc-badge">检测中</span>
+          </div>
+          <div class="tile-body">
+            <h3>MDC 刮削整理</h3>
+            <p>查看刮削任务进度与失败日志，支持单条/批量重试、重新整理与手动触发刮削。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric" id="tile-mdc-counts">成功 -- · 失败 --</span>
+            <span class="tile-metric-muted" id="tile-mdc-watch">监控中</span>
+          </div>
+        </article>
+
+        <!-- Row 2, Tile 4: strm-proxy Monitor -->
+        <article class="feature-tile" data-open-view="proxy" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M3 12h4l3-7 4 14 3-7h4"/>
+              </svg>
+            </div>
+            <span class="tile-status-badge" id="tile-proxy-badge">检测中</span>
+          </div>
+          <div class="tile-body">
+            <h3>strm-proxy 可视化</h3>
+            <p>实时观测 NAS 本机防 403 分片代理、外网纯 302 零上传分流、内存缓存与请求流。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric" id="tile-proxy-counts">本机 0 · 外网 302 0</span>
+            <span class="tile-metric-muted" id="tile-proxy-err">403: 0</span>
+          </div>
+        </article>
+
+        <!-- Row 2, Tile 5: Quick Library Search -->
+        <article class="feature-tile" data-open-view="search" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="M20 20l-3.5-3.5"/>
+              </svg>
+            </div>
+            <span class="tile-arrow" aria-hidden="true">→</span>
+          </div>
+          <div class="tile-body">
+            <h3>媒体库快查</h3>
+            <p>按番号、演员、片名或哈希毫秒级检索云端影片、本地 STRM 及历史转存记录。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric" id="tile-lib-videos">-- 部影片</span>
+            <span class="tile-metric-muted" id="tile-lib-codes">-- 番号索引</span>
+          </div>
+        </article>
+
+        <!-- Row 2, Tile 6: Pipeline Guardian & Quick Ops -->
+        <article class="feature-tile" data-open-view="pipeline" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M9 12l2 2 4-4"/>
+                <path d="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4z"/>
+              </svg>
+            </div>
+            <span class="tile-status-badge" id="tile-pipe-badge">守护中</span>
+          </div>
+          <div class="tile-body">
+            <h3>流水线与入库守护</h3>
+            <p>MDC 刮削防抖、元数据先于 STRM 落盘与飞牛影视入库校验自愈，替代旧 media-guard。</p>
+          </div>
+          <div class="tile-actions-row">
+            <button class="btn btn-secondary btn-sm tile-stop-prop" id="home-btn-sync">CMS 同步</button>
+            <button class="btn btn-secondary btn-sm tile-stop-prop" id="home-btn-diagnose">播放自检</button>
+            <button class="btn btn-ghost btn-sm tile-stop-prop" id="home-btn-reindex">刷新索引</button>
+            <a class="btn btn-ghost btn-sm tile-stop-prop" id="link-native-tissue" target="_blank" rel="noopener">Tissue ↗</a>
+            <a class="btn btn-ghost btn-sm tile-stop-prop" id="link-native-mdc" target="_blank" rel="noopener">MDC ↗</a>
+          </div>
+        </article>
+
+        <!-- Row 3, Tile 7: VPN Nodes & VPS Probe -->
+        <article class="feature-tile" data-open-view="vpn" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+              </svg>
+            </div>
+            <span class="tile-status-badge" id="tile-vpn-badge">检测中</span>
+          </div>
+          <div class="tile-body">
+            <h3>VPN 节点与探针</h3>
+            <p>实时延迟状态灯、一键测速与切换、悬停/点击展开延迟曲线，并支持绑定 VPS 硬件与月流量探针。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric" id="tile-vpn-speed">↓ 0 B/s · ↑ 0 B/s</span>
+            <span class="tile-metric-muted" id="tile-vpn-count">-- 节点 · -- 探针</span>
+          </div>
+        </article>
+
+        <!-- Row 3, Tile 8: qBittorrent Downloader -->
+        <article class="feature-tile" data-open-view="qb" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M12 4v11m0 0l-4-4m4 4l4-4"/>
+                <rect x="4" y="17" width="16" height="3" rx="1"/>
+              </svg>
+            </div>
+            <span class="tile-status-badge" id="tile-qb-badge">检测中</span>
+          </div>
+          <div class="tile-body">
+            <h3>qBittorrent 下载器</h3>
+            <p>实时观测 PT 刷流与资源下载进度、限速切换与速率曲线，支持磁力/种子添加与批量控制。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric" id="tile-qb-speed">↓ 0 B/s · ↑ 0 B/s</span>
+            <span class="tile-metric-muted" id="tile-qb-count">-- 任务 · -- 做种</span>
+          </div>
+        </article>
+
+        <!-- Row 3, Tile 9: MoviePilot Search & Recommend -->
+        <article class="feature-tile" data-open-view="mp" tabindex="0" role="button">
+          <div class="tile-top">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="3" y="5" width="18" height="14" rx="2"/>
+                <path d="M7 5v14M17 5v14M3 9.5h4M17 9.5h4M3 14.5h4M17 14.5h4"/>
+              </svg>
+            </div>
+            <span class="tile-status-badge" id="tile-mp-badge">检测中</span>
+          </div>
+          <div class="tile-body">
+            <h3>MoviePilot 影视推荐</h3>
+            <p>浏览豆瓣、Bangumi 与 TMDB 热门榜单，搜索影片与 PT 站点资源，一键加入订阅或推送下载。</p>
+          </div>
+          <div class="tile-foot">
+            <span class="tile-metric">豆瓣 / 番剧 / TMDB</span>
+            <span class="tile-metric-muted" id="tile-mp-subs">-- 条订阅</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 1: TISSUE DISCOVER & SUBSCRIBE ================= -->
+    <section id="view-tissue" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>Tissue 找片与订阅</h2>
+            <p class="subtitle">浏览榜单、全站搜索番号并自动比对 NAS 媒体库，磁力一键送入 CMS 智能转存</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="subtab-bar" id="tissue-subtabs">
+            <button class="subtab-btn active" data-subtab="discover">榜单与搜索</button>
+            <button class="subtab-btn" data-subtab="subscribes">订阅管理</button>
+            <button class="subtab-btn" data-subtab="schedules">定时任务</button>
+            <button class="subtab-btn" data-subtab="sites">站点登录</button>
+          </div>
+          <a class="btn btn-ghost btn-sm" id="link-tissue-top" target="_blank" rel="noopener">原版 Tissue ↗</a>
+        </div>
+      </div>
+
+      <!-- Subtab A: Discover (Rankings + Search) -->
+      <div id="tissue-pane-discover" class="subtab-pane active">
+        <div class="card">
+          <div class="card-body">
+            <div class="tissue-toolbar">
+              <div class="tissue-search-box">
+                <input id="tissue-search-input" type="text" placeholder="输入番号全站搜索（如 MIMK-105、SONE-123）..." />
+                <button class="btn btn-primary btn-sm" id="btn-tissue-search">搜索番号</button>
+                <button class="btn btn-ghost btn-sm hidden" id="btn-tissue-back-rank">返回榜单</button>
+              </div>
+              <div class="filter-bar">
+                <select id="tissue-site-select" class="input-sm">
+                  <option value="2">JavDB</option>
+                  <option value="5">MissAV</option>
+                </select>
+                <select id="tissue-type-select" class="input-sm">
+                  <option value="censored">有码</option>
+                  <option value="uncensored">无码</option>
+                  <option value="fc2">FC2</option>
+                </select>
+                <select id="tissue-cycle-select" class="input-sm">
+                  <option value="daily">日榜</option>
+                  <option value="weekly">周榜</option>
+                  <option value="monthly">月榜</option>
+                </select>
+                <label class="checkbox-inline" style="margin-left:4px">
+                  <input type="checkbox" id="chk-tissue-hide-owned" />
+                  <span>仅看未入库</span>
+                </label>
+                <button class="btn btn-secondary btn-sm" id="btn-tissue-refresh">刷新</button>
+              </div>
+            </div>
+            <div id="tissue-discover-meta" class="search-meta">正在加载榜单...</div>
+          </div>
+        </div>
+
+        <div id="tissue-poster-grid" class="poster-grid"></div>
+      </div>
+
+      <!-- Subtab B: Subscribes -->
+      <div id="tissue-pane-subscribes" class="subtab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3>新增订阅</h3>
+            <span class="hint-text">Tissue 将按计划自动检索新源</span>
+          </div>
+          <div class="card-body">
+            <div class="filter-bar">
+              <input id="sub-add-num" type="text" placeholder="输入番号（如 SONE-123）" style="min-width:220px" />
+              <label class="checkbox-inline"><input type="checkbox" id="sub-add-hd" checked /><span>高清 HD</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="sub-add-zh" /><span>中字</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="sub-add-uncensored" /><span>无码/破解</span></label>
+              <button class="btn btn-primary btn-sm" id="btn-sub-add">添加订阅</button>
+              <button class="btn btn-secondary btn-sm" id="btn-sub-refresh">刷新列表</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>进行中的订阅</h3>
+            <span class="badge badge-neutral" id="sub-active-count">0</span>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:120px">番号</th>
+                  <th>标题</th>
+                  <th style="width:140px">条件</th>
+                  <th style="width:110px">NAS 入库状态</th>
+                  <th style="width:130px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="sub-active-tbody">
+                <tr><td colspan="5" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>历史 / 已完成订阅</h3>
+            <span class="badge badge-neutral" id="sub-hist-count">0</span>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:120px">番号</th>
+                  <th>标题</th>
+                  <th style="width:110px">NAS 入库状态</th>
+                  <th style="width:140px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="sub-hist-tbody">
+                <tr><td colspan="4" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab C: Schedules -->
+      <div id="tissue-pane-schedules" class="subtab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3>Tissue 定时任务</h3>
+            <button class="btn btn-secondary btn-sm" id="btn-sched-refresh">刷新</button>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>任务名称</th>
+                  <th style="width:220px">标识 Key</th>
+                  <th style="width:90px">状态</th>
+                  <th style="width:190px">下次执行时间</th>
+                  <th style="width:110px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tissue-sched-tbody">
+                <tr><td colspan="5" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab D: Sites & Site Login -->
+      <div id="tissue-pane-sites" class="subtab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3>站点管理与登录状态</h3>
+            <div class="filter-bar">
+              <button class="btn btn-secondary btn-sm" id="btn-sites-test">测试站点连通性</button>
+              <button class="btn btn-secondary btn-sm" id="btn-sites-refresh">刷新</button>
+            </div>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:70px">优先级</th>
+                  <th style="width:120px">站点</th>
+                  <th style="width:90px">启用状态</th>
+                  <th style="width:120px">Cookie / 登录</th>
+                  <th>支持能力 & 备用域名</th>
+                  <th style="width:210px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tissue-sites-tbody">
+                <tr><td colspan="6" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 2: CMS TRANSFER & DEDUP ================= -->
+    <section id="view-transfer" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>CMS 智能转存</h2>
+            <p class="subtitle">批量粘贴磁力 / ED2K / 115 分享链接，提交前自动查询全库与历史记录</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="path-pill" id="save-path-badge" title="点击修改 CMS 保存目录">
+            保存目录：<strong id="save-path-text">加载中...</strong>
+          </button>
+          <button class="btn btn-secondary btn-sm" id="btn-sync-lift">触发 CMS 同步</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>提交转存链接</h3>
+          <span class="hint-text">可将「片名/番号」放在链接前一行或同行，裸磁力也能自动查重</span>
+        </div>
+        <div class="card-body">
+          <textarea
+            id="transfer-input"
+            rows="5"
+            placeholder="示例：&#10;ed2k://|file|www.98T.la@MIMK-105.mp4|4431295935|...|&#10;MIMK-283 magnet:?xt=urn:btih:...&#10;https://115cdn.com/s/sw3xxxxxx?password=abcd"
+          ></textarea>
+          <div class="input-toolbar">
+            <input
+              id="transfer-hint"
+              type="text"
+              class="hint-input"
+              placeholder="可选：补充番号或片名辅助查重（适合无片名磁力）"
+            />
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chk-preview-115" checked />
+              <span>115 分享链接尝试预览文件列表查重</span>
+            </label>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-check">查重预检</button>
+            <button class="btn btn-success" id="btn-check-and-submit">查重并转存无重复项</button>
+            <button class="btn btn-ghost" id="btn-clear-input">清空</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="check-result-card" class="card hidden">
+        <div class="card-header">
+          <div class="check-header-left">
+            <h3>查重预检结果</h3>
+            <div class="summary-badges" id="check-summary-badges"></div>
+          </div>
+          <div class="check-header-actions">
+            <button class="btn btn-ghost btn-sm" id="btn-select-clean">仅选无重复</button>
+            <button class="btn btn-primary btn-sm" id="btn-submit-selected">提交已勾选 (0)</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="check-items-list" class="check-items-list"></div>
+        </div>
+      </div>
+
+      <div id="submit-result-card" class="card hidden">
+        <div class="card-header">
+          <h3>提交结果</h3>
+          <button class="btn btn-ghost btn-sm" id="btn-close-submit-result">关闭</button>
+        </div>
+        <div class="card-body" id="submit-result-body"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>CMS 转存历史</h3>
+          <div class="filter-bar">
+            <input id="hist-search" type="text" class="input-sm" placeholder="筛选番号 / 链接..." />
+            <select id="hist-type" class="input-sm">
+              <option value="">全部类型</option>
+              <option value="magnet">magnet</option>
+              <option value="ed2k">ed2k</option>
+              <option value="share_115">115 分享</option>
+              <option value="share_aliyun">阿里云盘</option>
+            </select>
+            <select id="hist-status" class="input-sm">
+              <option value="">全部状态</option>
+              <option value="1">成功</option>
+              <option value="2">失败</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" id="btn-hist-refresh">刷新</button>
+            <button class="btn btn-danger btn-sm hidden" id="btn-hist-delete">删除选中</button>
+          </div>
+        </div>
+        <div class="card-body table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:34px"><input type="checkbox" id="hist-select-all" /></th>
+                <th style="width:68px">ID</th>
+                <th style="width:86px">类型</th>
+                <th>名称 / 链接</th>
+                <th style="width:74px">状态</th>
+                <th style="width:155px">时间</th>
+              </tr>
+            </thead>
+            <tbody id="hist-tbody">
+              <tr><td colspan="6" class="empty-cell">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-footer pagination-bar">
+          <span id="hist-page-info">共 0 条</span>
+          <div class="btn-row">
+            <button class="btn btn-ghost btn-sm" id="btn-hist-prev">上一页</button>
+            <button class="btn btn-ghost btn-sm" id="btn-hist-next">下一页</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 3: MDC SCRAPE & ORGANIZE ================= -->
+    <section id="view-mdc" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>MDC 刮削整理</h2>
+            <p class="subtitle" id="mdc-watch-subtitle">监控目录加载中...</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="subtab-bar" id="mdc-subtabs">
+            <button class="subtab-btn active" data-subtab="tasks">刮削任务</button>
+            <button class="subtab-btn" data-subtab="jobs">手动任务</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btn-mdc-new-job">手动刮削未整理目录</button>
+          <a class="btn btn-ghost btn-sm" id="link-mdc-top" target="_blank" rel="noopener">原版 MDC ↗</a>
+        </div>
+      </div>
+
+      <!-- 4 KPI Cards -->
+      <div class="kpi-grid kpi-grid-4">
+        <div class="kpi-card clickable-kpi" data-mdc-filter="">
+          <div class="kpi-label">总任务数</div>
+          <div class="kpi-value" id="mdc-kpi-total">0</div>
+          <div class="kpi-sub">点击查看全部</div>
+        </div>
+        <div class="kpi-card clickable-kpi" data-mdc-filter="2">
+          <div class="kpi-label">刮削成功</div>
+          <div class="kpi-value text-green" id="mdc-kpi-success">0</div>
+          <div class="kpi-sub">已归档整理</div>
+        </div>
+        <div class="kpi-card clickable-kpi" data-mdc-filter="-1">
+          <div class="kpi-label">失败待处理</div>
+          <div class="kpi-value text-red" id="mdc-kpi-failed">0</div>
+          <div class="kpi-sub">点击快速筛选失败任务</div>
+        </div>
+        <div class="kpi-card clickable-kpi" data-mdc-filter="1">
+          <div class="kpi-label">进行中 / 等待</div>
+          <div class="kpi-value" id="mdc-kpi-active">0</div>
+          <div class="kpi-sub" id="mdc-kpi-watcher">目录监控状态</div>
+        </div>
+      </div>
+
+      <!-- MDC Subtab A: Task Queue -->
+      <div id="mdc-pane-tasks" class="subtab-pane active">
+        <div class="card">
+          <div class="card-header">
+            <h3>刮削任务列表</h3>
+            <div class="filter-bar">
+              <input id="mdc-search" type="text" class="input-sm" placeholder="筛选番号 / 路径 / 演员 / 错误..." />
+              <select id="mdc-status-filter" class="input-sm">
+                <option value="">全部状态</option>
+                <option value="-1">失败</option>
+                <option value="2">成功</option>
+                <option value="1">刮削中</option>
+                <option value="0">等待中</option>
+                <option value="-2">已中止</option>
+              </select>
+              <button class="btn btn-secondary btn-sm" id="btn-mdc-refresh">刷新</button>
+              <button class="btn btn-primary btn-sm hidden" id="btn-mdc-batch-restart">批量重试</button>
+              <button class="btn btn-secondary btn-sm hidden" id="btn-mdc-batch-reorg">批量重整</button>
+            </div>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th style="width:32px"><input type="checkbox" id="mdc-select-all" /></th>
+                  <th style="width:62px">ID</th>
+                  <th style="width:74px">状态</th>
+                  <th style="width:120px">番号</th>
+                  <th>源路径 / 目标路径</th>
+                  <th style="width:142px">创建时间</th>
+                  <th style="width:168px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="mdc-tasks-tbody">
+                <tr><td colspan="7" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card-footer pagination-bar">
+            <span id="mdc-page-info">共 0 条</span>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" id="btn-mdc-prev">上一页</button>
+              <button class="btn btn-ghost btn-sm" id="btn-mdc-next">下一页</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MDC Subtab B: Manual Jobs -->
+      <div id="mdc-pane-jobs" class="subtab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3>创建手动刮削任务</h3>
+            <span class="hint-text">路径为 MDC 容器内路径（`/media` 对应 `115open/R18`）</span>
+          </div>
+          <div class="card-body">
+            <div class="form-group">
+              <label>待刮削目录或文件路径（每行一个）</label>
+              <textarea id="mdc-job-paths" rows="2">/media/未整理/日本</textarea>
+            </div>
+            <div class="filter-bar">
+              <input id="mdc-job-target" type="text" placeholder="输出目录，如 /media/已整理/日本" style="flex:1;min-width:220px" />
+              <select id="mdc-job-linkmode" class="input-sm">
+                <option value="2">移动文件 (link_mode=2)</option>
+                <option value="1">硬链接 (link_mode=1)</option>
+                <option value="0">复制 (link_mode=0)</option>
+              </select>
+              <label class="checkbox-inline"><input type="checkbox" id="mdc-job-delempty" checked /><span>移动后删空目录</span></label>
+              <button class="btn btn-primary btn-sm" id="btn-mdc-create-job">提交刮削</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>手动任务历史</h3>
+            <button class="btn btn-secondary btn-sm" id="btn-mdc-jobs-refresh">刷新</button>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:62px">ID</th>
+                  <th style="width:76px">状态</th>
+                  <th>源路径 → 输出目录</th>
+                  <th style="width:150px">进度</th>
+                  <th style="width:155px">时间</th>
+                  <th style="width:120px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="mdc-jobs-tbody">
+                <tr><td colspan="6" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 4: STRM-PROXY MONITOR ================= -->
+    <section id="view-proxy" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>strm-proxy 可视化监控</h2>
+            <p class="subtitle">NAS 本机防 403 分片缓存代理 · 外网 / 局域网纯 302 零上传分流状态</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span class="path-pill" id="proxy-uptime">状态检测中</span>
+          <select id="proxy-poll-interval" class="input-sm">
+            <option value="2000">2 秒刷新</option>
+            <option value="5000" selected>5 秒刷新</option>
+            <option value="10000">10 秒刷新</option>
+            <option value="0">暂停刷新</option>
+          </select>
+          <button class="btn btn-secondary btn-sm" id="btn-proxy-diagnose">一键自检</button>
+          <button class="btn btn-danger btn-sm" id="btn-proxy-clear-cache">清空缓存</button>
+        </div>
+      </div>
+
+      <div id="diagnose-card" class="card hidden">
+        <div class="card-header">
+          <h3>分流自检结果</h3>
+          <button class="btn btn-ghost btn-sm" id="btn-close-diagnose">关闭</button>
+        </div>
+        <div class="card-body" id="diagnose-body"></div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">NAS 本机分片代理</div>
+          <div class="kpi-value" id="kpi-local-total">0</div>
+          <div class="kpi-sub" id="kpi-local-sub">GET 0 · HEAD 0 · 活跃 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">外网纯 302 直连</div>
+          <div class="kpi-value text-green" id="kpi-remote-302">0</div>
+          <div class="kpi-sub" id="kpi-remote-sub">0 NAS 上传 · 错误 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">块缓存命中率</div>
+          <div class="kpi-value" id="kpi-hit-rate">--%</div>
+          <div class="meter-track"><div class="meter-fill fill-teal" id="bar-hit-rate" style="width:0%"></div></div>
+          <div class="kpi-sub" id="kpi-hit-sub">节省回源 0 MB</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">RAM 缓存占用</div>
+          <div class="kpi-value" id="kpi-mem-blocks">0 / 48</div>
+          <div class="meter-track"><div class="meter-fill fill-ink" id="bar-mem-blocks" style="width:0%"></div></div>
+          <div class="kpi-sub" id="kpi-mem-sub">0 MB · 元数据 0 · 签名 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">115 403 / 上游异常</div>
+          <div class="kpi-value" id="kpi-403-total">0</div>
+          <div class="kpi-sub" id="kpi-403-sub">pmt 0 · 其它 0 · 网络 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">累计数据吞吐</div>
+          <div class="kpi-value" id="kpi-bytes-served">0 B</div>
+          <div class="kpi-sub" id="kpi-bytes-sub">115 回源 0 B</div>
+        </div>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="card">
+          <div class="card-header">
+            <h3>分流与缓存趋势（按分钟）</h3>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="leg-ink"></i>本机代理</span>
+              <span class="legend-item"><i class="leg-green"></i>外网 302</span>
+              <span class="legend-item"><i class="leg-teal"></i>缓存命中</span>
+              <span class="legend-item"><i class="leg-red"></i>403</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="proxy-chart" class="chart-container"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>分流策略与参数</h3>
+            <span class="badge badge-green">host 双栈</span>
+          </div>
+          <div class="card-body">
+            <div class="flow-diagram">
+              <div class="flow-row">
+                <span class="flow-src">外网 / 局域网客户端</span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-dst text-green">纯 302 直连 115 CDN（0 上传）</span>
+              </div>
+              <div class="flow-row">
+                <span class="flow-src">NAS 本机 (飞牛影视)</span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-dst">2MB 分片缓存 · 单文件并发 ≤ 1</span>
+              </div>
+            </div>
+            <div class="config-grid" id="proxy-config-grid"></div>
+            <details class="local-ips-details">
+              <summary id="local-ips-summary">已识别本机 IP（0 个）</summary>
+              <div class="local-ips-list" id="local-ips-list"></div>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>当前内存缓存影片</h3>
+          <span class="hint-text" id="cached-files-count">0 个文件</span>
+        </div>
+        <div class="card-body table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>影片 / 文件名</th>
+                <th style="width:140px">Pickcode</th>
+                <th style="width:95px">文件大小</th>
+                <th style="width:130px">已缓存分片</th>
+                <th style="width:105px">元数据 TTL</th>
+                <th style="width:105px">签名 TTL</th>
+              </tr>
+            </thead>
+            <tbody id="cached-files-tbody">
+              <tr><td colspan="6" class="empty-cell">暂无缓存文件</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>实时请求流（最近 150 条）</h3>
+          <div class="filter-bar" id="event-filter-bar">
+            <button class="pill-btn active" data-filter="all">全部</button>
+            <button class="pill-btn" data-filter="local">NAS 本机</button>
+            <button class="pill-btn" data-filter="remote">外网 302</button>
+            <button class="pill-btn" data-filter="err">异常</button>
+          </div>
+        </div>
+        <div class="card-body table-wrap">
+          <table class="data-table compact-table">
+            <thead>
+              <tr>
+                <th style="width:76px">时间</th>
+                <th style="width:92px">模式</th>
+                <th style="width:135px">来源 IP</th>
+                <th>影片 / Pickcode</th>
+                <th style="width:125px">Range / 流量</th>
+                <th style="width:82px">缓存</th>
+                <th style="width:62px">状态</th>
+                <th style="width:72px">耗时</th>
+                <th style="width:145px">User-Agent</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody">
+              <tr><td colspan="9" class="empty-cell">暂无请求记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 5: PIPELINE GUARDIAN ================= -->
+    <section id="view-pipeline" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>流水线编排与入库守护</h2>
+            <p class="subtitle">MDC 防抖等待 CD2 写盘 → 先置 NFO/海报到本地 → 再触发 CMS 生成 STRM → 飞牛入库闭环自愈</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary btn-sm" id="btn-pipe-patrol">立即全库巡检</button>
+          <button class="btn btn-primary btn-sm" id="btn-pipe-patrol-heal">巡检并自动修复</button>
+        </div>
+      </div>
+
+      <!-- 4-Stage Pipeline Status Bar -->
+      <div class="card">
+        <div class="card-header">
+          <h3>原子入库流水线状态</h3>
+          <span class="badge badge-neutral" id="pipe-phase-badge">空闲</span>
+        </div>
+        <div class="card-body">
+          <div class="pipe-stages" id="pipe-stages">
+            <div class="pipe-stage" data-stage="waiting_mdc"><strong>1. 等待 MDC 批次空闲</strong><span>监测 mdc_ng.db 无运行中任务</span></div>
+            <div class="pipe-stage" data-stage="waiting_cd2"><strong>2. CD2 上传防抖缓冲</strong><span>默认静默 45s 等元数据传上 115</span></div>
+            <div class="pipe-stage" data-stage="prestaging_meta"><strong>3. 元数据先于 STRM 落盘</strong><span>从 CD2 预置 NFO/海报到本地</span></div>
+            <div class="pipe-stage" data-stage="syncing_cms"><strong>4. CMS 同步 &amp; 飞牛校验</strong><span>生成 STRM 并校验入库为 Movie</span></div>
+          </div>
+          <div class="hint-text" style="margin-top:10px" id="pipe-phase-detail">等待 MDC 刮削完成事件或定时巡检</div>
+        </div>
+      </div>
+
+      <!-- 4 KPI Cards -->
+      <div class="kpi-grid kpi-grid-4">
+        <div class="kpi-card">
+          <div class="kpi-label">缺失 NFO / 海报</div>
+          <div class="kpi-value" id="pipe-kpi-missing">0</div>
+          <div class="kpi-sub">本地 R18 已整理目录</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">飞牛降级 Video</div>
+          <div class="kpi-value" id="pipe-kpi-downgrade">0</div>
+          <div class="kpi-sub">trimmedia.db 未识别为 Movie</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已跟踪 MDC 任务水位</div>
+          <div class="kpi-value" id="pipe-kpi-watermark">#0</div>
+          <div class="kpi-sub">Webhook 自动衔接增量</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">最近巡检时间</div>
+          <div class="kpi-value" style="font-size:15px;padding-top:4px" id="pipe-kpi-checked">-</div>
+          <div class="kpi-sub">默认每 5 分钟自动巡检</div>
+        </div>
+      </div>
+
+      <!-- Strategy Config Card -->
+      <div class="card">
+        <div class="card-header">
+          <h3>编排与自愈策略</h3>
+          <span class="hint-text">Webhook 入口：<code>http://&lt;NAS-IP&gt;:29529/api/pipeline/mdc-finished</code>（仅限本机/内网访问）</span>
+        </div>
+        <div class="card-body">
+          <div class="filter-bar" style="gap:14px">
+            <label class="checkbox-inline"><input type="checkbox" id="pipe-cfg-enabled" checked /><span>启用流水线编排与定时巡检</span></label>
+            <label class="checkbox-inline"><input type="checkbox" id="pipe-cfg-prestage" checked /><span>先预置 NFO/图片再触发 CMS</span></label>
+            <label class="checkbox-inline"><input type="checkbox" id="pipe-cfg-autoheal" checked /><span>巡检发现异常自动修复</span></label>
+            <label class="checkbox-inline"><span>防抖缓冲(秒)</span><input id="pipe-cfg-debounce" type="text" class="input-sm" style="width:68px" value="45" /></label>
+            <label class="checkbox-inline"><span>巡检间隔(秒)</span><input id="pipe-cfg-patrol" type="text" class="input-sm" style="width:74px" value="300" /></label>
+            <button class="btn btn-primary btn-sm" id="btn-pipe-save-cfg">保存策略</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Issues List -->
+      <div class="card">
+        <div class="card-header">
+          <h3>当前检测到的异常条目</h3>
+          <span class="hint-text">修复仅重建 .strm 与元数据/图片，绝不碰真实视频文件，删前自动备份</span>
+        </div>
+        <div class="card-body table-wrap">
+          <table class="data-table compact-table">
+            <thead>
+              <tr>
+                <th style="width:130px">条目</th>
+                <th style="width:155px">问题类型</th>
+                <th>路径</th>
+                <th style="width:110px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="pipe-issues-tbody">
+              <tr><td colspan="4" class="empty-cell">暂无异常（全部入库完整）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pipeline Event Log -->
+      <div class="card">
+        <div class="card-header">
+          <h3>流水线运行记录</h3>
+          <button class="btn btn-secondary btn-sm" id="btn-pipe-refresh">刷新</button>
+        </div>
+        <div class="card-body table-wrap">
+          <table class="data-table compact-table">
+            <thead>
+              <tr>
+                <th style="width:148px">时间</th>
+                <th style="width:92px">阶段</th>
+                <th style="width:220px">事件</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody id="pipe-events-tbody">
+              <tr><td colspan="4" class="empty-cell">暂无流水线事件</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 6: VPN NODES & VPS PROBE ================= -->
+    <section id="view-vpn" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>VPN 实时延迟与 VPS 探针</h2>
+            <p class="subtitle" id="vpn-core-subtitle">对接本地 Mihomo / CrashCore，实时监测节点延迟、带宽占用与远端 VPS 状态</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <select id="vpn-group-select" class="input-sm" title="切换策略组"></select>
+          <select id="vpn-testurl-select" class="input-sm" title="延迟测试目标">
+            <option value="http://www.gstatic.com/generate_204">gstatic 204</option>
+            <option value="http://cp.cloudflare.com/generate_204">Cloudflare</option>
+            <option value="https://github.com/favicon.ico">GitHub</option>
+          </select>
+          <select id="vpn-speedsrc-select" class="input-sm" title="下载测速源">
+            <option value="cloudflare" selected>下载源: Cloudflare 50MB</option>
+            <option value="cachefly">下载源: CacheFly 100MB</option>
+            <option value="hetzner">下载源: Hetzner 100MB</option>
+          </select>
+          <select id="vpn-interval-select" class="input-sm" title="后台自动采样间隔">
+            <option value="30">30秒采样</option>
+            <option value="60" selected>60秒采样</option>
+            <option value="180">3分钟采样</option>
+            <option value="0">暂停自动采样</option>
+          </select>
+          <button class="btn btn-secondary btn-sm" id="btn-vpn-test-all">全部测延迟</button>
+          <button class="btn btn-primary btn-sm" id="btn-vpn-speed-all">全部测下载</button>
+          <button class="btn btn-secondary btn-sm" id="btn-vpn-add-sub">+ 订阅链接</button>
+          <button class="btn btn-secondary btn-sm" id="btn-vpn-deploy-probe">部署 VPS 探针</button>
+        </div>
+      </div>
+
+      <!-- 4 Top KPIs -->
+      <div class="kpi-grid kpi-grid-4">
+        <div class="kpi-card">
+          <div class="kpi-label">当前主用节点</div>
+          <div class="kpi-value vpn-kpi-inline" id="vpn-kpi-active">
+            <i class="signal-lamp lamp-unknown" id="vpn-kpi-lamp"></i>
+            <span id="vpn-kpi-ms">-- ms</span>
+          </div>
+          <div class="kpi-sub" id="vpn-kpi-active-sub">读取中...</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">代理实时吞吐</div>
+          <div class="kpi-value" style="font-size:18px" id="vpn-kpi-speed">↓ 0 B/s · ↑ 0 B/s</div>
+          <div class="kpi-sub" id="vpn-kpi-total-bytes">累计 ↓ 0 B · ↑ 0 B</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">活跃连接与内核占用</div>
+          <div class="kpi-value" id="vpn-kpi-conns">0 连接</div>
+          <div class="kpi-sub" id="vpn-kpi-proc">CrashCore CPU 0% · 内存 0 MB</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已接入 VPS 探针</div>
+          <div class="kpi-value" id="vpn-kpi-probes">0 / 0 在线</div>
+          <div class="kpi-sub" id="vpn-kpi-probes-sub">点击右上角一键部署轻量探针</div>
+        </div>
+      </div>
+
+      <!-- Live Download Speedtest Banner (shown only while running) -->
+      <div id="vpn-speedtest-banner" class="card vpn-speedtest-banner hidden">
+        <div class="card-header vpn-st-head">
+          <div class="vpn-st-title-wrap">
+            <span class="vpn-st-pulse" aria-hidden="true"></span>
+            <div>
+              <h3 id="vpn-st-title">正在测试下载速度...</h3>
+              <div class="hint-text" id="vpn-st-sub">通过本地代理流式下载测速，完成后自动还原原节点</div>
+            </div>
+          </div>
+          <div class="header-actions">
+            <span class="badge badge-teal" id="vpn-st-src-badge">Cloudflare 100MB</span>
+            <button class="btn btn-danger btn-sm" id="btn-vpn-speed-stop">停止测速</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="vpn-st-grid">
+            <div class="vpn-st-stat">
+              <div class="vpn-st-k">当前实时速度</div>
+              <div class="vpn-st-v" id="vpn-st-cur">0.00 MB/s</div>
+              <div class="vpn-st-s" id="vpn-st-cur-mbps">0.0 Mbps</div>
+            </div>
+            <div class="vpn-st-stat">
+              <div class="vpn-st-k">平均速度</div>
+              <div class="vpn-st-v text-teal" id="vpn-st-avg">0.00 MB/s</div>
+              <div class="vpn-st-s" id="vpn-st-avg-mbps">0.0 Mbps</div>
+            </div>
+            <div class="vpn-st-stat">
+              <div class="vpn-st-k">峰值速度</div>
+              <div class="vpn-st-v" id="vpn-st-peak">0.00 MB/s</div>
+              <div class="vpn-st-s" id="vpn-st-peak-mbps">0.0 Mbps</div>
+            </div>
+            <div class="vpn-st-stat">
+              <div class="vpn-st-k">已下载 / 首包</div>
+              <div class="vpn-st-v" id="vpn-st-bytes">0 MB</div>
+              <div class="vpn-st-s" id="vpn-st-ttfb">TTFB -- ms · 0.0s</div>
+            </div>
+          </div>
+          <div class="meter-track" style="margin:10px 0 10px">
+            <div class="meter-fill fill-teal" id="vpn-st-bar" style="width:0%"></div>
+          </div>
+          <div class="vpn-st-chart" id="vpn-st-svg"></div>
+        </div>
+      </div>
+
+      <!-- Node Cards Section -->
+      <div class="vpn-section-head">
+        <h3>节点状态卡片</h3>
+        <span class="hint-text">状态灯：绿 &lt;200ms · 黄 200~450ms · 红 &gt;450ms/超时 ｜ 鼠标悬停或点击卡片展开延迟与下载测速曲线</span>
+      </div>
+      <div id="vpn-node-grid" class="vpn-node-grid">
+        <div class="empty-cell">正在读取节点列表...</div>
+      </div>
+
+      <!-- Bottom Tabs: Subscriptions + VPS Probes + Active Connections -->
+      <div class="card" style="margin-top:18px">
+        <div class="card-header">
+          <div class="subtab-bar" id="vpn-bottom-tabs">
+            <button class="subtab-btn active" data-subtab="subs">订阅链接管理 (<span id="vpn-tab-subs-cnt">0</span>)</button>
+            <button class="subtab-btn" data-subtab="probes">VPS 探针列表 (<span id="vpn-tab-probes-cnt">0</span>)</button>
+            <button class="subtab-btn" data-subtab="conns">活跃代理连接 TOP 15 (<span id="vpn-tab-conns-cnt">0</span>)</button>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-sm" id="btn-vpn-sub-update-all">全部更新订阅</button>
+            <button class="btn btn-ghost btn-sm" id="btn-vpn-sub-rollback" title="热重载回滚到最近一次配置备份">回滚配置 (<span id="vpn-sub-bk-cnt">0</span>)</button>
+            <button class="btn btn-secondary btn-sm" id="btn-vpn-refresh">刷新</button>
+          </div>
+        </div>
+
+        <div id="vpn-pane-subs" class="subtab-pane active">
+          <div class="card-body table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th style="width:185px">订阅名称 / 模式</th>
+                  <th>订阅链接</th>
+                  <th style="width:210px">节点数 / 机场流量与到期</th>
+                  <th style="width:155px">更新时间 / 状态</th>
+                  <th style="width:190px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="vpn-subs-tbody">
+                <tr><td colspan="5" class="empty-cell">暂无订阅链接，点击上方「+ 订阅链接」导入 Clash / Base64 订阅</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="vpn-pane-probes" class="subtab-pane">
+          <div class="card-body table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th style="width:150px">VPS 探针</th>
+                  <th style="width:76px">状态</th>
+                  <th style="width:130px">CPU / 负载</th>
+                  <th style="width:130px">内存</th>
+                  <th style="width:120px">硬盘</th>
+                  <th style="width:180px">本月流量 / 配额</th>
+                  <th style="width:140px">实时网速</th>
+                  <th style="width:125px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="vpn-probes-tbody">
+                <tr><td colspan="8" class="empty-cell">暂未接入 VPS 探针，点击上方「部署 VPS 探针」获取一键安装命令</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="vpn-pane-conns" class="subtab-pane">
+          <div class="card-body table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>目标地址</th>
+                  <th style="width:70px">协议</th>
+                  <th style="width:150px">命中规则</th>
+                  <th style="width:170px">出口链路</th>
+                  <th style="width:90px">下行</th>
+                  <th style="width:90px">上行</th>
+                </tr>
+              </thead>
+              <tbody id="vpn-conns-tbody">
+                <tr><td colspan="6" class="empty-cell">暂无活跃连接</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 7: QBITTORRENT DOWNLOADER ================= -->
+    <section id="view-qb" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>qBittorrent 下载器</h2>
+            <p class="subtitle" id="qb-subtitle">对接本地 qBittorrent，实时管理 PT 刷流与资源种子任务</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-primary btn-sm" id="btn-qb-add">+ 添加种子/磁力</button>
+          <button class="btn btn-secondary btn-sm" id="btn-qb-alt-speed">备用限速：关</button>
+          <button class="btn btn-secondary btn-sm" id="btn-qb-limits">全局限速</button>
+          <button class="btn btn-secondary btn-sm" id="btn-qb-refresh">刷新</button>
+          <a class="btn btn-ghost btn-sm" id="link-qb-top" target="_blank" rel="noopener">原生 qB ↗</a>
+        </div>
+      </div>
+
+      <!-- 4 KPI Cards -->
+      <div class="kpi-grid kpi-grid-4">
+        <div class="kpi-card">
+          <div class="kpi-label">实时下载 / 上传</div>
+          <div class="kpi-value" style="font-size:17px" id="qb-kpi-speed">↓ 0 B/s · ↑ 0 B/s</div>
+          <div class="kpi-sub" id="qb-kpi-limits">限速：无限制</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">本次会话流量</div>
+          <div class="kpi-value" style="font-size:17px" id="qb-kpi-data">↓ 0 B · ↑ 0 B</div>
+          <div class="kpi-sub" id="qb-kpi-conn">连接状态：检测中 · DHT 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">任务与磁盘剩余</div>
+          <div class="kpi-value" id="qb-kpi-counts">0 任务</div>
+          <div class="kpi-sub" id="qb-kpi-disk">下载 0 · 做种 0 · 剩余 --</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">实时速率曲线（绿下 / 青上）</div>
+          <div class="qb-kpi-chart" id="qb-speed-chart"></div>
+        </div>
+      </div>
+
+      <!-- Torrent List Card -->
+      <div class="card">
+        <div class="card-header" style="flex-wrap:wrap;gap:10px">
+          <div class="pill-bar" id="qb-state-pills">
+            <button class="pill-btn active" data-qbf="all">全部 (<span id="qb-cnt-all">0</span>)</button>
+            <button class="pill-btn" data-qbf="active">活跃 (<span id="qb-cnt-active">0</span>)</button>
+            <button class="pill-btn" data-qbf="downloading">下载中 (<span id="qb-cnt-downloading">0</span>)</button>
+            <button class="pill-btn" data-qbf="seeding">做种中 (<span id="qb-cnt-seeding">0</span>)</button>
+            <button class="pill-btn" data-qbf="completed">已完成 (<span id="qb-cnt-completed">0</span>)</button>
+            <button class="pill-btn" data-qbf="paused">暂停 (<span id="qb-cnt-paused">0</span>)</button>
+            <button class="pill-btn" data-qbf="errored">异常 (<span id="qb-cnt-errored">0</span>)</button>
+          </div>
+          <div class="filter-bar">
+            <select id="qb-cat-filter" class="input-sm">
+              <option value="">全部分类</option>
+            </select>
+            <select id="qb-sort-select" class="input-sm">
+              <option value="speed">按实时速度</option>
+              <option value="added">按添加时间</option>
+              <option value="progress">按进度</option>
+              <option value="size">按大小</option>
+              <option value="ratio">按分享率</option>
+            </select>
+            <input id="qb-search-input" type="text" class="input-sm" placeholder="搜索名称 / 标签 / Tracker..." style="width:190px" />
+          </div>
+        </div>
+
+        <!-- Batch bar (shown when items selected) -->
+        <div id="qb-batch-bar" class="qb-batch-bar hidden">
+          <span id="qb-sel-count">已选 0 个任务</span>
+          <div class="filter-bar" style="gap:6px">
+            <button class="btn btn-secondary btn-sm" id="btn-qb-batch-resume">开始</button>
+            <button class="btn btn-secondary btn-sm" id="btn-qb-batch-pause">暂停</button>
+            <button class="btn btn-secondary btn-sm" id="btn-qb-batch-reannounce">汇报 Tracker</button>
+            <select id="qb-batch-cat" class="input-sm"><option value="">修改分类...</option></select>
+            <button class="btn btn-danger btn-sm" id="btn-qb-batch-del">删除任务</button>
+            <button class="btn btn-danger btn-sm" id="btn-qb-batch-delfiles">删除并删文件</button>
+          </div>
+        </div>
+
+        <div class="card-body table-wrap">
+          <table class="data-table compact-table">
+            <thead>
+              <tr>
+                <th style="width:30px"><input type="checkbox" id="qb-select-all" /></th>
+                <th>种子名称 / 分类</th>
+                <th style="width:86px">大小</th>
+                <th style="width:118px">进度</th>
+                <th style="width:84px">状态</th>
+                <th style="width:130px">实时速度</th>
+                <th style="width:96px">分享率 / ETA</th>
+                <th style="width:136px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="qb-torrents-tbody">
+              <tr><td colspan="8" class="empty-cell">正在连接 qBittorrent...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 8: MOVIEPILOT SEARCH & RECOMMEND ================= -->
+    <section id="view-mp" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>MoviePilot 影视搜索与推荐</h2>
+            <p class="subtitle">聚合豆瓣、Bangumi、TMDB 热门榜单与站点资源搜索，一键订阅或触发下载</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="subtab-bar" id="mp-subtabs">
+            <button class="subtab-btn active" data-subtab="recommend">影视推荐</button>
+            <button class="subtab-btn" data-subtab="search">影片与资源搜索</button>
+            <button class="subtab-btn" data-subtab="subscribes">MP 订阅 (<span id="mp-tab-subs-cnt">0</span>)</button>
+          </div>
+          <a class="btn btn-ghost btn-sm" id="link-mp-top" target="_blank" rel="noopener">原生 MP ↗</a>
+        </div>
+      </div>
+
+      <!-- Subtab A: Recommendations -->
+      <div id="mp-pane-recommend" class="subtab-pane active">
+        <div class="card">
+          <div class="card-body">
+            <div class="mp-rec-toolbar">
+              <div class="pill-bar" id="mp-feed-pills">
+                <button class="pill-btn active" data-feed="douban_movie_hot">豆瓣热门电影</button>
+                <button class="pill-btn" data-feed="douban_tv_hot">豆瓣热门剧集</button>
+                <button class="pill-btn" data-feed="douban_showing">正在热映</button>
+                <button class="pill-btn" data-feed="douban_movie_top250">电影 TOP250</button>
+                <button class="pill-btn" data-feed="douban_tv_weekly_chinese">国产剧周榜</button>
+                <button class="pill-btn" data-feed="douban_tv_weekly_global">海外剧周榜</button>
+                <button class="pill-btn" data-feed="douban_tv_animation">热门动画</button>
+                <button class="pill-btn" data-feed="bangumi_calendar">Bangumi 放送</button>
+                <button class="pill-btn" data-feed="tmdb_trending">TMDB 趋势</button>
+                <button class="pill-btn" data-feed="tmdb_movies">TMDB 电影</button>
+                <button class="pill-btn" data-feed="tmdb_tvs">TMDB 剧集</button>
+              </div>
+              <div class="filter-bar">
+                <button class="btn btn-ghost btn-sm" id="btn-mp-rec-prev">上一页</button>
+                <span class="hint-text mono" id="mp-rec-page-info">第 1 页</span>
+                <button class="btn btn-ghost btn-sm" id="btn-mp-rec-next">下一页</button>
+                <button class="btn btn-secondary btn-sm" id="btn-mp-rec-refresh">刷新</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="mp-rec-grid" class="mp-poster-grid">
+          <div class="empty-cell" style="grid-column:1/-1">正在加载 MoviePilot 推荐榜单...</div>
+        </div>
+      </div>
+
+      <!-- Subtab B: Media & Torrent Search -->
+      <div id="mp-pane-search" class="subtab-pane">
+        <div class="card">
+          <div class="card-body">
+            <div class="mp-search-bar">
+              <input id="mp-search-input" type="text" placeholder="输入电影、剧集或动漫名称（如：千与千寻、沙丘、三体、葬送的芙莉莲）..." />
+              <select id="mp-search-mode" class="input-sm">
+                <option value="media" selected>搜影片条目</option>
+                <option value="torrents">直搜 PT 站点资源</option>
+              </select>
+              <select id="mp-search-source" class="input-sm">
+                <option value="all" selected>数据源：全源合并（去重）</option>
+                <option value="themoviedb">数据源：TMDB</option>
+                <option value="douban">数据源：豆瓣</option>
+                <option value="bangumi">数据源：Bangumi</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="btn-mp-search">搜索</button>
+              <button class="btn btn-danger btn-sm hidden" id="btn-mp-search-stop">停止</button>
+              <button class="btn btn-ghost btn-sm" id="btn-mp-search-last" title="加载 MoviePilot 上一次站内检索的缓存结果">上次搜索缓存</button>
+            </div>
+            <div id="mp-search-site-bar" class="mp-site-bar hidden"></div>
+            <div id="mp-search-progress" class="mp-sse-progress hidden">
+              <div class="mp-sse-head">
+                <span class="mp-sse-text" id="mp-search-prog-text">准备搜索...</span>
+                <span class="mono hint-text" id="mp-search-prog-pct">0%</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill fill-teal" id="mp-search-prog-bar" style="width:0%"></div></div>
+            </div>
+            <div id="mp-search-meta" class="search-meta">输入片名搜索媒体信息（点击海报可查看详情、订阅或渐进式检索 PT 站种子），或切换为「直搜 PT 站点资源」。</div>
+          </div>
+        </div>
+        <div id="mp-search-grid" class="mp-poster-grid"></div>
+        <div id="mp-search-torrents-card" class="card hidden" style="margin-top:14px">
+          <div class="card-header" style="flex-wrap:wrap;gap:10px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <h3 id="mp-search-torrents-title">站点搜索结果</h3>
+              <span class="badge badge-neutral" id="mp-search-torrents-cnt">0</span>
+            </div>
+            <div class="filter-bar" id="mp-search-t-filters">
+              <select id="mp-sf-site" class="input-sm"><option value="">全部站点</option></select>
+              <select id="mp-sf-pix" class="input-sm">
+                <option value="">全部画质</option>
+                <option value="4k">4K / 2160p</option>
+                <option value="1080p">1080p</option>
+                <option value="remux">REMUX / 原盘</option>
+              </select>
+              <select id="mp-sf-sort" class="input-sm">
+                <option value="seeders">按做种数</option>
+                <option value="size">按文件大小</option>
+                <option value="pubdate">按发布时间</option>
+              </select>
+              <label class="checkbox-inline"><input type="checkbox" id="mp-sf-free" /><span>仅 Free</span></label>
+              <input id="mp-sf-kw" type="text" class="input-sm" placeholder="筛标题/HDR/字幕组..." style="width:150px" />
+            </div>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th style="width:92px">站点</th>
+                  <th>种子标题 / 规格</th>
+                  <th style="width:86px">大小</th>
+                  <th style="width:84px">做种/下载</th>
+                  <th style="width:92px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="mp-search-torrents-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab C: MoviePilot Subscribes -->
+      <div id="mp-pane-subscribes" class="subtab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3>MoviePilot 当前订阅</h3>
+            <button class="btn btn-secondary btn-sm" id="btn-mp-subs-refresh">刷新</button>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>影视名称</th>
+                  <th style="width:92px">类型 / 季</th>
+                  <th style="width:92px">集数进度</th>
+                  <th style="width:76px">状态</th>
+                  <th style="width:155px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="mp-subs-tbody">
+                <tr><td colspan="5" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 9: LIBRARY SEARCH ================= -->
+    <section id="view-search" class="view-panel">
+      <div class="subpage-header">
+        <div class="subpage-title-group">
+          <button class="btn btn-ghost btn-sm back-btn" data-open-view="home">← 返回总览</button>
+          <div>
+            <h2>媒体库快速查重</h2>
+            <p class="subtitle">快速检索云端影片、本地 STRM 与历史转存队列</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary btn-sm" id="btn-refresh-index">刷新本地索引</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <div class="search-hero">
+            <input id="lib-search-input" type="text" placeholder="输入番号（如 MIMK-105、T28-645、FC2-123456）、演员或片名..." />
+            <button class="btn btn-primary" id="btn-lib-search">搜索</button>
+          </div>
+          <div id="lib-search-meta" class="search-meta"></div>
+        </div>
+      </div>
+
+      <div id="lib-search-results" class="two-col-grid hidden">
+        <div class="card">
+          <div class="card-header">
+            <h3>媒体库已有影片</h3>
+            <span class="badge badge-neutral" id="search-videos-count">0</span>
+          </div>
+          <div class="card-body" id="search-videos-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>历史转存任务</h3>
+            <span class="badge badge-amber" id="search-shares-count">0</span>
+          </div>
+          <div class="card-body" id="search-shares-list"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Config Modal (CMS) -->
+  <div id="config-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>CMS 转存目录配置</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-config">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>115 保存目录 CID (SHARE_DOWN_DIR_CID)</label>
+          <input id="cfg-dir-cid" type="text" />
+        </div>
+        <div class="form-group">
+          <label>保存目录路径 (SHARE_DOWN_DIR_PATH)</label>
+          <input id="cfg-dir-path" type="text" />
+        </div>
+        <div class="form-group">
+          <label>转存后自动整理 (AUTO_TIDY_AFTER_SAVE)</label>
+          <select id="cfg-auto-tidy">
+            <option value="NO">否 (NO)</option>
+            <option value="YES">是 (YES)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-config">取消</button>
+        <button class="btn btn-primary" id="btn-save-config">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Diagnose Modal -->
+  <div id="diagnose-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>播放分流自检结果</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-diag-modal">关闭</button>
+      </div>
+      <div class="modal-body" id="diag-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Tissue Video Detail & Magnet Modal -->
+  <div id="tissue-detail-modal" class="modal hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 id="tissue-detail-title">影片详情</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-tissue-detail">关闭</button>
+      </div>
+      <div class="modal-body modal-scroll" id="tissue-detail-body">
+        <div class="empty-cell">正在加载详情与磁力列表...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MDC Task Logs & Override Retry Modal -->
+  <div id="mdc-log-modal" class="modal hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 id="mdc-log-title">任务日志</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-mdc-log">关闭</button>
+      </div>
+      <div class="modal-body modal-scroll" id="mdc-log-body"></div>
+    </div>
+  </div>
+
+  <!-- Tissue Site Login Modal (Account + Captcha) -->
+  <div id="site-login-modal" class="modal hidden" style="z-index:960">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="site-login-title">JavDB 站点登录</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-site-login">关闭</button>
+      </div>
+      <form id="site-login-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label>账号 / 邮箱</label>
+            <input id="sl-username" type="text" placeholder="输入 JavDB 账号或邮箱" required />
+          </div>
+          <div class="form-group">
+            <label>密码</label>
+            <input id="sl-password" type="password" placeholder="输入密码" required />
+          </div>
+          <div class="form-group">
+            <label>图形验证码（点击图片刷新）</label>
+            <div class="captcha-row">
+              <img id="sl-captcha-img" class="captcha-img" alt="验证码" title="点击刷新验证码" />
+              <input id="sl-captcha" type="text" placeholder="输入验证码" autocomplete="off" required />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-sl-refresh-captcha">换一张</button>
+            </div>
+          </div>
+          <div id="sl-status" class="hint-text"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="btn-sl-switch-cookie">改用粘贴 Cookie</button>
+          <button type="submit" class="btn btn-primary" id="btn-sl-submit">登录并保存 Cookie</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tissue Site Cookie Edit Modal -->
+  <div id="site-cookie-modal" class="modal hidden" style="z-index:960">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="site-cookie-title">站点 Cookie 与配置</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-site-cookie">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Cookie 字符串（留空即清空 Cookie）</label>
+          <textarea id="sc-cookies" rows="4" placeholder="粘贴浏览器复制的 Cookie，例如 _jdb_session=...; remember_me_token=..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>备用域名（可选）</label>
+          <input id="sc-alt-host" type="text" placeholder="例如 https://javdb561.com（留空用默认域名）" />
+        </div>
+        <div class="form-group">
+          <label class="checkbox-inline"><input type="checkbox" id="sc-status" checked /><span>启用该站点</span></label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-site-cookie">取消</button>
+        <button class="btn btn-primary" id="btn-save-site-cookie">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MoviePilot Media Detail & Torrent Search Modal -->
+  <div id="mp-detail-modal" class="modal hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 id="mp-detail-title">影视详情</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-mp-detail">关闭</button>
+      </div>
+      <div class="modal-body modal-scroll" id="mp-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- qBittorrent Add Torrent Modal -->
+  <div id="qb-add-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>添加任务到 qBittorrent</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-qb-add">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>磁力链接或 HTTP 种子链接（每行一条）</label>
+          <textarea id="qb-add-urls" rows="4" placeholder="magnet:?xt=urn:btih:...&#10;https://.../xxx.torrent"></textarea>
+        </div>
+        <div class="form-group">
+          <label>或上传本地 .torrent 种子文件（可多选）</label>
+          <input id="qb-add-files" type="file" accept=".torrent" multiple />
+        </div>
+        <div class="filter-bar" style="margin-bottom:10px">
+          <div class="form-group" style="flex:1;min-width:150px;margin:0">
+            <label>分类（自动匹配保存目录）</label>
+            <select id="qb-add-cat"></select>
+          </div>
+          <div class="form-group" style="flex:1.4;min-width:190px;margin:0">
+            <label>保存路径（留空按分类/默认路径）</label>
+            <input id="qb-add-path" type="text" placeholder="例如 /资源/外语电影 或 /刷流" />
+          </div>
+        </div>
+        <div class="filter-bar" style="justify-content:space-between;align-items:center">
+          <input id="qb-add-tags" type="text" class="input-sm" placeholder="可选标签（逗号分隔）" style="width:220px" />
+          <label class="checkbox-inline"><input type="checkbox" id="qb-add-paused" /><span>添加后先暂停</span></label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-qb-add">取消</button>
+        <button class="btn btn-primary" id="btn-submit-qb-add">提交下载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- qBittorrent Global Speed Limits Modal -->
+  <div id="qb-limits-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>全局速率限制</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-qb-limits">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint-text" style="margin-top:0">单位为 KB/s，填 0 表示不限制。</p>
+        <div class="form-group">
+          <label>全局下载限速 (KB/s)</label>
+          <input id="qb-lim-dl" type="text" value="0" />
+        </div>
+        <div class="form-group">
+          <label>全局上传限速 (KB/s)</label>
+          <input id="qb-lim-up" type="text" value="0" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-qb-limits">取消</button>
+        <button class="btn btn-primary" id="btn-save-qb-limits">保存限速</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- qBittorrent Torrent Detail & Files Modal -->
+  <div id="qb-detail-modal" class="modal hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 id="qb-detail-title">种子详情</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-qb-detail">关闭</button>
+      </div>
+      <div class="modal-body modal-scroll" id="qb-detail-body">
+        <div class="empty-cell">加载中...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add VPN Subscription Modal -->
+  <div id="vpn-sub-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>添加 VPN / Clash 订阅链接</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-vpn-sub">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p class="subtitle" style="margin-bottom:14px">拉取后自动用 <code>CrashCore -t</code> 预检语法并备份旧配置，校验通过才热重载生效（失败零影响且可随时回滚）。</p>
+        <div class="form-group">
+          <label>订阅名称（可选，留空自动按域名命名）</label>
+          <input id="vs-name" type="text" placeholder="例如：主力机场 / 备用节点" />
+        </div>
+        <div class="form-group">
+          <label>订阅链接 URL（支持 Clash YAML / Mihomo YAML / Base64 / 通用节点订阅）</label>
+          <input id="vs-url" type="text" placeholder="https://example.com/api/v1/client/subscribe?token=..." />
+        </div>
+        <div class="filter-bar" style="margin-bottom:10px">
+          <div class="form-group" style="flex:2;min-width:220px;margin:0">
+            <label>导入模式</label>
+            <select id="vs-mode">
+              <option value="overlay" selected>叠加节点池（推荐 · 保留现有自建节点与分流规则，兼容所有格式）</option>
+              <option value="replace">替换主配置（完整 Clash/Mihomo YAML，自动保护 NAS_DOMAIN 直连）</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:1;min-width:170px;margin:0">
+            <label>拉取网络通道</label>
+            <select id="vs-fetch-mode">
+              <option value="auto" selected>自动（直连失败自动走代理）</option>
+              <option value="direct">仅直连</option>
+              <option value="proxy">经本地代理拉取</option>
+            </select>
+          </div>
+        </div>
+        <div class="hint-text">提示：选择「叠加节点池」时，新节点会自动并入「🚀 节点选择」与「♻️ 自动选择」策略组，且重启 NAS 或凌晨 3 点 ShellCrash 定时刷新后依然保留。</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-vpn-sub">取消</button>
+        <button class="btn btn-primary" id="btn-save-vpn-sub">拉取校验并热重载应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VPS Probe Deploy Modal -->
+  <div id="vpn-deploy-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>一键部署极简 VPS 探针</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-vpn-deploy">关闭</button>
+      </div>
+      <div class="modal-body modal-scroll">
+        <div class="subtab-bar" id="vp-mode-tabs" style="margin-bottom:14px">
+          <button type="button" class="subtab-btn active" data-subtab="pull">NAS 主动拉取（纯 IPv4 VPS 推荐）</button>
+          <button type="button" class="subtab-btn" data-subtab="push">VPS 主动上报（仅限双栈/IPv6 VPS）</button>
+        </div>
+
+        <!-- Mode A: Pull Mode (IPv4-only VPS friendly, self-contained offline script) -->
+        <div id="vp-pane-pull" class="subtab-pane active">
+          <p class="subtitle" style="margin-bottom:12px">家宽 NAS 仅有公网 IPv6 时，纯 IPv4 VPS 无法反连 NAS。本模式由 <strong>NAS 主动每 5 秒拉取 VPS</strong>，完全离线自包含安装，不依赖 VPS 有 IPv6，也不怕家宽换 IP。</p>
+          <div class="filter-bar" style="margin-bottom:10px">
+            <div class="form-group" style="flex:1;min-width:130px;margin:0">
+              <label>探针 ID（英文/数字）</label>
+              <input id="vp-pull-id" type="text" value="de-vps" />
+            </div>
+            <div class="form-group" style="flex:1;min-width:130px;margin:0">
+              <label>显示名称</label>
+              <input id="vp-pull-label" type="text" value="德国 VPS" />
+            </div>
+            <div class="form-group" style="width:110px;margin:0">
+              <label>VPS 监听端口</label>
+              <input id="vp-pull-port" type="text" value="19529" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>第一步：复制自包含安装命令到 VPS 终端以 root 粘贴执行（无需访问 NAS 公网地址）</label>
+            <textarea id="vp-pull-cmd" rows="4" readonly placeholder="正在生成命令..."></textarea>
+          </div>
+          <div class="btn-row" style="margin-bottom:14px">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-vp-copy-pull">复制安装命令</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-vp-copy-pull-un">复制卸载命令</button>
+          </div>
+
+          <div style="border-top:1px dashed var(--border);padding-top:12px">
+            <div class="filter-bar" style="margin-bottom:10px">
+              <div class="form-group" style="flex:2;min-width:190px;margin:0">
+                <label>第二步：填写该 VPS 的公网 IP 或域名</label>
+                <input id="vp-pull-host" type="text" placeholder="例如 45.12.34.56（或带端口 45.12.34.56:19529）" />
+              </div>
+              <div class="form-group" style="width:120px;margin:0">
+                <label>月流量配额 (GB)</label>
+                <input id="vp-pull-quota" type="text" value="1000" />
+              </div>
+            </div>
+            <div class="filter-bar" style="justify-content:space-between;align-items:center">
+              <label class="checkbox-inline"><input type="checkbox" id="vp-pull-proxy" /><span>经本地代理拉取（若直连海外 VPS 丢包可勾选）</span></label>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-vp-pull-add">添加并测试连接</button>
+            </div>
+            <div class="hint-text" style="margin-top:8px">提示：若 VPS 云厂商控制台有独立安全组/防火墙，请顺手放行上面设置的 TCP 端口（默认 19529）。</div>
+          </div>
+        </div>
+
+        <!-- Mode B: Push Mode (IPv6 / Dual-Stack VPS) -->
+        <div id="vp-pane-push" class="subtab-pane">
+          <p class="subtitle" style="margin-bottom:14px">纯 Python 3 零依赖常驻服务（内存 &lt;10MB），VPS 无需开放任何端口，每 5 秒加密上报。要求 VPS 本身具备可访问 NAS 上报地址的网络通道。</p>
+          <div class="filter-bar" style="margin-bottom:12px">
+            <div class="form-group" style="flex:1;min-width:160px;margin:0">
+              <label>探针 ID（英文/数字）</label>
+              <input id="vp-gen-id" type="text" value="la-vps" />
+            </div>
+            <div class="form-group" style="flex:1;min-width:160px;margin:0">
+              <label>显示名称</label>
+              <input id="vp-gen-label" type="text" value="洛杉矶 VPS" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>NAS 上报地址（VPS 需能访问此地址，默认外网域名）</label>
+            <input id="vp-gen-hub" type="text" value="" placeholder="http://your-nas.example.com:29529" />
+          </div>
+          <div class="form-group">
+            <label>一键安装命令（在 VPS 上以 root 执行）</label>
+            <textarea id="vp-install-cmd" rows="3" readonly></textarea>
+          </div>
+          <div class="btn-row" style="margin-top:8px">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-vp-copy-install">复制安装命令</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-vp-copy-uninstall">复制卸载命令</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bind Probe to Node Modal -->
+  <div id="vpn-bind-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="vpn-bind-title">绑定 VPS 探针</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-vpn-bind">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint-text" style="margin-top:0">同一台 VPS 探针可同时绑定到多个节点（例如同机部署的 Hysteria2 与 Vless 节点）。</p>
+        <div class="form-group">
+          <label>选择要绑定的 VPS 探针</label>
+          <select id="vpn-bind-select"></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-vpn-bind">取消</button>
+        <button class="btn btn-primary" id="btn-save-vpn-bind">保存绑定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Probe Quota Modal -->
+  <div id="vpn-probe-edit-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="vpn-pe-title">编辑 VPS 探针配置</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-vpn-pe">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>显示名称</label>
+          <input id="vpn-pe-label" type="text" />
+        </div>
+        <div class="form-group">
+          <label>月流量配额 (GB，填 0 表示不限)</label>
+          <input id="vpn-pe-quota" type="text" value="1000" />
+        </div>
+        <div class="form-group">
+          <label>每月流量重置日 (1~28)</label>
+          <input id="vpn-pe-reset" type="text" value="1" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-vpn-pe">取消</button>
+        <button class="btn btn-primary" id="btn-save-vpn-pe">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/app.js?v=1.8.1"></script>
+</body>
+</html>
