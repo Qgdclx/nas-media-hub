@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NAS Hub · 聚合控制台</title>
-  <link rel="stylesheet" href="/style.css?v=1.8.2" />
+  <link rel="stylesheet" href="/style.css?v=1.8.3" />
 </head>
 <body>
   <!-- Login Overlay -->
@@ -1421,6 +1421,8 @@
                 <button class="pill-btn" data-feed="tmdb_tvs">TMDB 剧集</button>
               </div>
               <div class="filter-bar">
+                <span class="badge badge-teal hidden" id="mp-rec-lib-stat">本页已入库 0</span>
+                <label class="checkbox-inline"><input type="checkbox" id="mp-rec-hide-lib" /><span>隐藏已入库</span></label>
                 <button class="btn btn-ghost btn-sm" id="btn-mp-rec-prev">上一页</button>
                 <span class="hint-text mono" id="mp-rec-page-info">第 1 页</span>
                 <button class="btn btn-ghost btn-sm" id="btn-mp-rec-next">下一页</button>
@@ -1462,7 +1464,10 @@
               </div>
               <div class="meter-track"><div class="meter-fill fill-teal" id="mp-search-prog-bar" style="width:0%"></div></div>
             </div>
-            <div id="mp-search-meta" class="search-meta">输入片名搜索媒体信息（点击海报可查看详情、订阅或渐进式检索 PT 站种子），或切换为「直搜 PT 站点资源」。</div>
+            <div class="mp-search-meta-row">
+              <div id="mp-search-meta" class="search-meta" style="margin-top:0">输入片名搜索媒体信息（点击海报可查看详情、订阅或渐进式检索 PT 站种子），或切换为「直搜 PT 站点资源」。</div>
+              <label class="checkbox-inline hidden" id="mp-search-hide-lib-wrap"><input type="checkbox" id="mp-search-hide-lib" /><span>隐藏已入库</span></label>
+            </div>
           </div>
         </div>
         <div id="mp-search-grid" class="mp-poster-grid"></div>
@@ -1967,6 +1972,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/app.js?v=1.8.2"></script>
+  <script src="/app.js?v=1.8.3"></script>
 </body>
 </html>

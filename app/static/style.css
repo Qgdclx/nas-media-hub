@@ -1522,6 +1522,59 @@ textarea:focus, input:focus, select:focus { border-color: var(--ink); background
   background: var(--green);
   color: #fff;
 }
+.mp-badge-lib {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  background: rgba(15, 118, 110, 0.92);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(4px);
+}
+.mp-badge-sub {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(180, 83, 9, 0.92);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+.mp-card.in-lib {
+  border-color: #9ecac1;
+}
+.mp-search-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mp-lib-banner {
+  padding: 8px 11px;
+  margin: 0 0 12px;
+  border-radius: 9px;
+  background: #eaf5f2;
+  border: 1px solid #b8ded5;
+  color: #115e59;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mp-lib-banner-path {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #2f6f68;
+  margin-top: 2px;
+  word-break: break-all;
+}
 .mp-card-body {
   padding: 10px 12px 12px;
   display: flex;

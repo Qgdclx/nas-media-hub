@@ -3508,16 +3508,34 @@
     );
   }
 
+  function formatMpLibBadge(it) {
+    if (!it || !it.in_library) return "";
+    const li = it.lib_info || {};
+    if (it.type === "电视剧" && li.episodes > 0) {
+      return `✓ 已入库 · ${li.episodes}集`;
+    }
+    if (li.quality) return `✓ 已入库 · ${li.quality}`;
+    return "✓ 已入库";
+  }
+
   function renderMpPosterGrid(containerSel, items, sourceTag) {
     const box = $(containerSel);
+    const hideLib = sourceTag === "search" ? Boolean($("#mp-search-hide-lib")?.checked) : Boolean($("#mp-rec-hide-lib")?.checked);
+    const indexed = (items || []).map((it, origIdx) => ({ it, origIdx }));
+    const visible = hideLib ? indexed.filter(({ it }) => !it.in_library) : indexed;
     if (!items || !items.length) {
       box.innerHTML = `<div class="empty-cell" style="grid-column:1/-1">暂无匹配影视条目</div>`;
       return;
     }
-    box.innerHTML = items
-      .map((it, idx) => {
+    if (!visible.length) {
+      box.innerHTML = `<div class="empty-cell" style="grid-column:1/-1">本页全部 ${items.length} 部均已在库（取消勾选「隐藏已入库」即可查看）</div>`;
+      return;
+    }
+    box.innerHTML = visible
+      .map(({ it, origIdx }) => {
         const subbed = isMpSubscribed(it);
-        return `<article class="mp-card" data-mp-src="${sourceTag}" data-mp-idx="${idx}">
+        const libBadge = formatMpLibBadge(it);
+        return `<article class="mp-card ${it.in_library ? "in-lib" : ""}" data-mp-src="${sourceTag}" data-mp-idx="${origIdx}">
           <div class="mp-poster-wrap">
             ${
               it.poster
@@ -3526,7 +3544,8 @@
             }
             <span class="mp-badge-tl">${esc(it.type || "影视")}</span>
             ${it.vote > 0 ? `<span class="mp-badge-tr">★ ${Number(it.vote).toFixed(1)}</span>` : ""}
-            ${subbed ? `<span class="mp-badge-bl">已订阅</span>` : ""}
+            ${libBadge ? `<span class="mp-badge-lib" title="${esc(it.lib_info?.path_hint || "飞牛影视已入库")}">${esc(libBadge)}</span>` : ""}
+            ${subbed ? `<span class="mp-badge-sub">已订阅</span>` : ""}
           </div>
           <div class="mp-card-body">
             <div class="mp-card-title" title="${esc(it.title)}">${esc(it.title)}</div>
@@ -3570,11 +3589,20 @@
         return;
       }
       state.mpRecItems = res.items || [];
+      const inLibCnt = state.mpRecItems.filter((x) => x.in_library).length;
+      const statEl = $("#mp-rec-lib-stat");
+      if (statEl) {
+        statEl.textContent = `本页已入库 ${inLibCnt} / ${state.mpRecItems.length}`;
+        statEl.classList.toggle("hidden", state.mpRecItems.length === 0);
+      }
       renderMpPosterGrid("#mp-rec-grid", state.mpRecItems, "rec");
     } catch (e) {
       grid.innerHTML = `<div class="empty-cell" style="grid-column:1/-1;color:var(--red)">${esc(e.message)}</div>`;
     }
   }
+
+  $("#mp-rec-hide-lib")?.addEventListener("change", () => renderMpPosterGrid("#mp-rec-grid", state.mpRecItems, "rec"));
+  $("#mp-search-hide-lib")?.addEventListener("change", () => renderMpPosterGrid("#mp-search-grid", state.mpSearchItems, "search"));
 
   $$("#mp-feed-pills .pill-btn").forEach((btn) =>
     btn.addEventListener("click", () => {
@@ -3908,7 +3936,9 @@
           return;
         }
         state.mpSearchItems = res.items || [];
-        $("#mp-search-meta").textContent = `关键词「${q}」命中 ${state.mpSearchItems.length} 部影视条目（点击海报可订阅或渐进式检索 PT 站资源）`;
+        const inLibCnt = state.mpSearchItems.filter((x) => x.in_library).length;
+        $("#mp-search-hide-lib-wrap")?.classList.toggle("hidden", inLibCnt === 0);
+        $("#mp-search-meta").textContent = `关键词「${q}」命中 ${state.mpSearchItems.length} 部影视条目${inLibCnt > 0 ? `（其中 ${inLibCnt} 部已入库）` : ""}，点击海报可订阅或渐进式检索 PT 站资源`;
         renderMpPosterGrid("#mp-search-grid", state.mpSearchItems, "search");
       } finally {
         btn.disabled = false;
@@ -4055,6 +4085,15 @@
     state.mpDetailItem = item;
     state.mpDetailTorrents = [];
     const subbed = isMpSubscribed(item);
+    const li = item.lib_info || null;
+    const libDetailParts = [];
+    if (li) {
+      if (li.title) libDetailParts.push(li.title + (li.year ? ` (${li.year})` : ""));
+      if (li.quality) libDetailParts.push(li.quality);
+      if (item.type === "电视剧" && (li.seasons || li.episodes)) {
+        libDetailParts.push(`${li.seasons ? `${li.seasons}季 ` : ""}${li.episodes ? `共${li.episodes}集` : ""}`.trim());
+      }
+    }
     $("#mp-detail-title").textContent = `${item.title}${item.year ? ` (${item.year})` : ""}`;
     $("#mp-detail-body").innerHTML = `
       <div class="mp-detail-hero">
@@ -4068,8 +4107,17 @@
             ${item.year ? `<span class="badge badge-neutral">${esc(item.year)}</span>` : ""}
             ${item.vote > 0 ? `<span class="badge badge-amber">★ ${Number(item.vote).toFixed(1)}</span>` : ""}
             ${item.media_key ? `<span class="badge badge-neutral mono">${esc(item.media_key)}</span>` : ""}
+            ${item.in_library ? `<span class="badge badge-teal">${esc(formatMpLibBadge(item))}</span>` : ""}
             ${subbed ? `<span class="badge badge-green">已在 MP 订阅中</span>` : ""}
           </div>
+          ${
+            item.in_library
+              ? `<div class="mp-lib-banner">
+                  <div><strong>✓ 飞牛影视库中已存在</strong>${libDetailParts.length ? ` · ${esc(libDetailParts.join(" · "))}` : ""}</div>
+                  ${li?.path_hint ? `<div class="mp-lib-banner-path">${esc(li.path_hint)}</div>` : ""}
+                </div>`
+              : ""
+          }
           <p style="font-size:13px;color:var(--text-secondary);line-height:1.65;margin:0 0 14px">${esc(item.overview || "暂无简介")}</p>
           <div class="filter-bar" style="gap:8px">
             ${item.type === "电视剧" ? `<label class="checkbox-inline"><span>季数</span><input id="mp-det-season" type="text" class="input-sm" style="width:54px" value="${item.season || 1}" /></label>` : ""}

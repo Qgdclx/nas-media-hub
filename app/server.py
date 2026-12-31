@@ -28,7 +28,7 @@ from sysmon import SystemMonitor
 from tissue_client import TissueClient
 from vpn_client import VPS_AGENT_SCRIPT, VPNMonitor
 
-APP_VERSION = "1.8.2"
+APP_VERSION = "1.8.3"
 PORT = int(os.environ.get("PORT", "29529"))
 CMS_BASE = os.environ.get("CMS_BASE", "http://127.0.0.1:29527").rstrip("/")
 CMS_USER = os.environ.get("CMS_USER", "admin")
@@ -104,7 +104,7 @@ pipeline = PipelineOrchestrator(
 )
 vpn_monitor = VPNMonitor(clash_base=CLASH_BASE, clash_secret=CLASH_SECRET, data_dir=DATA_DIR)
 qb = QBClient(base_url=QB_BASE, username=QB_USER, password=QB_PASS)
-mp = MPClient(base_url=MP_BASE, mp_dir=MP_DIR)
+mp = MPClient(base_url=MP_BASE, mp_dir=MP_DIR, trim_db=TRIM_DB)
 
 
 def is_private_client(client_ip, headers):

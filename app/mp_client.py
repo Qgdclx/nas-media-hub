@@ -4,6 +4,7 @@ import collections
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -27,10 +28,11 @@ VALID_FEED_IDS = {f["id"] for f in RECOMMEND_FEEDS}
 
 
 class MPClient:
-    def __init__(self, base_url="http://127.0.0.1:23001", mp_dir="/mp-dir", proxy_url="http://127.0.0.1:7890"):
+    def __init__(self, base_url="http://127.0.0.1:23001", mp_dir="/mp-dir", proxy_url="http://127.0.0.1:7890", trim_db=""):
         self.base_url = (base_url or "http://127.0.0.1:23001").rstrip("/")
         self.mp_dir = mp_dir
         self.proxy_url = proxy_url
+        self.trim_db = trim_db or ""
         self.api_token = ""
         self.username = "admin"
         self.password = ""
@@ -40,6 +42,7 @@ class MPClient:
         self._lock = threading.RLock()
         self._rec_cache = {}  # (feed, page) -> (ts, items)
         self._sites_cache = (0.0, [])
+        self._lib_cache = (0.0, None)  # (ts, dict)
         self._img_cache = collections.OrderedDict()  # url -> (ctype, bytes)
         self._load_credentials()
 
@@ -403,6 +406,183 @@ class MPClient:
         except Exception as e:
             return {"ok": False, "sites": [], "msg": f"获取站点列表失败：{e}"}
 
+    @staticmethod
+    def _norm_title_key(s):
+        return re.sub(r"[\s·•:：\-—_（）()《》「」\[\],，.。!！?？'\"‘’“”/\\]+", "", (s or "").lower())
+
+    @staticmethod
+    def _extract_quality_from_path(path_str):
+        p = (path_str or "").lower()
+        if not p:
+            return ""
+        if "remux" in p:
+            return "REMUX"
+        if "2160p" in p or "4k" in p or "uhd" in p:
+            return "4K"
+        if "1080p" in p or "1080i" in p:
+            return "1080p"
+        if "720p" in p:
+            return "720p"
+        return ""
+
+    def _get_library_index(self, refresh=False):
+        """Read Movie/TV inventory from fnOS trimmedia.db (read-only immutable, ~35ms, cached 60s)."""
+        now = time.time()
+        with self._lock:
+            if not refresh and self._lib_cache[1] is not None and (now - self._lib_cache[0]) < 60:
+                return self._lib_cache[1]
+
+        idx = {"by_tmdb": {}, "by_imdb": {}, "by_title": {}, "movies": 0, "tvs": 0}
+        if not self.trim_db or not os.path.isfile(self.trim_db):
+            with self._lock:
+                self._lib_cache = (time.time(), idx)
+            return idx
+
+        con = None
+        try:
+            con = sqlite3.connect(f"file:{self.trim_db}?mode=ro&immutable=1", uri=True, timeout=3)
+            cur = con.cursor()
+            # Map Movie guid -> first media path (for quality/folder alias)
+            movie_paths = {}
+            for iguid, mpath in cur.execute("SELECT item_guid, path FROM item_media WHERE path IS NOT NULL AND path != ''"):
+                if iguid not in movie_paths:
+                    movie_paths[iguid] = mpath
+            # Map TV guid -> local episode count
+            tv_eps = {}
+            for tv_guid, ep_cnt in cur.execute(
+                """
+                SELECT s.parent_guid, COUNT(e.guid)
+                FROM item s
+                JOIN item e ON e.parent_guid = s.guid AND e.type = 'Episode'
+                WHERE s.type = 'Season'
+                GROUP BY s.parent_guid
+                """
+            ):
+                tv_eps[tv_guid] = int(ep_cnt or 0)
+
+            rows = cur.execute(
+                """
+                SELECT guid, type, tmdb_id, imdb_id, title, original_title, alternative_titles,
+                       COALESCE(NULLIF(air_date,''), NULLIF(first_air_date,''), NULLIF(release_date,'')) AS dt,
+                       number_of_seasons, number_of_episodes, adult
+                FROM item
+                WHERE type IN ('Movie', 'TV')
+                """
+            ).fetchall()
+
+            for guid, tp, tmdb_id, imdb_id, title, orig, alt_json, dt, ns, ne, adult in rows:
+                mpath = movie_paths.get(guid) or ""
+                if adult or "/R18/" in mpath or "/kame/" in mpath:
+                    continue
+                mtype = "电影" if tp == "Movie" else "电视剧"
+                if mtype == "电影":
+                    idx["movies"] += 1
+                else:
+                    idx["tvs"] += 1
+                yr = str(dt or "")[:4]
+                if not yr.isdigit():
+                    m_yr = re.search(r"\((\d{4})\)", mpath)
+                    yr = m_yr.group(1) if m_yr else ""
+                qual = self._extract_quality_from_path(mpath)
+                path_hint = ""
+                if mpath:
+                    # Show clean trailing 2-3 path segments without exposing host mount prefix
+                    segs = [s for s in mpath.replace("\\", "/").split("/") if s]
+                    path_hint = "/".join(segs[-3:]) if len(segs) >= 3 else "/".join(segs)
+                rec = {
+                    "type": mtype,
+                    "tmdb_id": int(tmdb_id or 0),
+                    "imdb_id": (imdb_id or "").strip(),
+                    "title": (title or "").strip(),
+                    "year": yr,
+                    "quality": qual,
+                    "seasons": int(ns or 0),
+                    "episodes": tv_eps.get(guid, int(ne or 0)) if mtype == "电视剧" else 0,
+                    "path_hint": path_hint,
+                }
+                if rec["tmdb_id"] > 0:
+                    idx["by_tmdb"][(mtype, rec["tmdb_id"])] = rec
+                if rec["imdb_id"]:
+                    idx["by_imdb"][rec["imdb_id"].lower()] = rec
+
+                names = [title, orig]
+                if alt_json:
+                    try:
+                        aj = json.loads(alt_json)
+                        for t in (aj.get("titles") or []):
+                            if isinstance(t, dict) and t.get("title"):
+                                names.append(t["title"])
+                    except Exception:
+                        pass
+                # Also index folder name (e.g. "加勒比海盗2：聚魂棺 (2006)" -> "加勒比海盗2：聚魂棺")
+                if mpath:
+                    folder = os.path.basename(os.path.dirname(mpath))
+                    folder_clean = re.sub(r"\s*\(\d{4}\).*$", "", folder).strip()
+                    if folder_clean:
+                        names.append(folder_clean)
+                for n in names:
+                    k = self._norm_title_key(n)
+                    if len(k) >= 2:
+                        idx["by_title"].setdefault(k, []).append(rec)
+        except Exception:
+            pass
+        finally:
+            if con:
+                try:
+                    con.close()
+                except Exception:
+                    pass
+
+        with self._lock:
+            self._lib_cache = (time.time(), idx)
+        return idx
+
+    def _match_in_library(self, item, lib_idx):
+        if not lib_idx or (lib_idx["movies"] == 0 and lib_idx["tvs"] == 0):
+            return None
+        tp = "电视剧" if item.get("type") in ("电视剧", "tv") else "电影"
+        # 1. Exact TMDB ID match
+        tmdb_id = item.get("tmdb_id")
+        if tmdb_id:
+            try:
+                hit = lib_idx["by_tmdb"].get((tp, int(tmdb_id)))
+                if hit:
+                    return {**hit, "match_by": "tmdb"}
+            except Exception:
+                pass
+        # 2. Exact IMDB ID match
+        imdb_id = (item.get("imdb_id") or "").strip().lower()
+        if imdb_id and imdb_id in lib_idx["by_imdb"]:
+            return {**lib_idx["by_imdb"][imdb_id], "match_by": "imdb"}
+        # 3. Normalized title / English title match (with year tolerance ±1)
+        yr_str = str(item.get("year") or "")[:4]
+        yr_int = int(yr_str) if yr_str.isdigit() else None
+        for cand in (item.get("title"), item.get("en_title")):
+            k = self._norm_title_key(cand)
+            if len(k) < 2:
+                continue
+            for rec in lib_idx["by_title"].get(k, []):
+                if rec["type"] != tp:
+                    continue
+                ryr = int(rec["year"]) if str(rec.get("year") or "").isdigit() else None
+                if yr_int is None or ryr is None or abs(yr_int - ryr) <= 1:
+                    return {**rec, "match_by": "title"}
+        return None
+
+    def _annotate_library(self, items, refresh=False):
+        lib_idx = self._get_library_index(refresh=refresh)
+        out = []
+        in_lib_cnt = 0
+        for it in (items or []):
+            hit = self._match_in_library(it, lib_idx)
+            copy_it = dict(it)
+            copy_it["in_library"] = bool(hit)
+            copy_it["lib_info"] = hit
+            if hit:
+                in_lib_cnt += 1
+            out.append(copy_it)
+        return out, in_lib_cnt, {"movies": lib_idx["movies"], "tvs": lib_idx["tvs"]}
+
     def get_recommend(self, feed="douban_movie_hot", page=1, refresh=False):
         if feed not in VALID_FEED_IDS:
             feed = "douban_movie_hot"
@@ -413,7 +593,17 @@ class MPClient:
             with self._lock:
                 cached = self._rec_cache.get(ck)
                 if cached and (now - cached[0]) < 300:
-                    return {"ok": True, "feed": feed, "page": page, "items": cached[1], "feeds": RECOMMEND_FEEDS, "cached": True}
+                    annotated, in_cnt, lib_sum = self._annotate_library(cached[1], refresh=False)
+                    return {
+                        "ok": True,
+                        "feed": feed,
+                        "page": page,
+                        "items": annotated,
+                        "in_library_count": in_cnt,
+                        "lib_summary": lib_sum,
+                        "feeds": RECOMMEND_FEEDS,
+                        "cached": True,
+                    }
         try:
             _, data = self._req("GET", f"/api/v1/recommend/{feed}", params={"page": page}, timeout=22)
             items = [x for x in (self._normalize_media(m) for m in (data if isinstance(data, list) else [])) if x]
@@ -421,7 +611,17 @@ class MPClient:
                 self._rec_cache[ck] = (time.time(), items)
                 if len(self._rec_cache) > 64:
                     self._rec_cache.pop(next(iter(self._rec_cache)))
-            return {"ok": True, "feed": feed, "page": page, "items": items, "feeds": RECOMMEND_FEEDS, "cached": False}
+            annotated, in_cnt, lib_sum = self._annotate_library(items, refresh=refresh)
+            return {
+                "ok": True,
+                "feed": feed,
+                "page": page,
+                "items": annotated,
+                "in_library_count": in_cnt,
+                "lib_summary": lib_sum,
+                "feeds": RECOMMEND_FEEDS,
+                "cached": False,
+            }
         except Exception as e:
             return {"ok": False, "feed": feed, "page": page, "items": [], "feeds": RECOMMEND_FEEDS, "msg": f"获取推荐失败：{e}"}
 
@@ -437,7 +637,15 @@ class MPClient:
             items = [x for x in (self._normalize_media(m) for m in (data if isinstance(data, list) else [])) if x]
             if not source or source == "all":
                 items = self._dedup_media_items(items)
-            return {"ok": True, "query": title, "source": source or "all", "items": items}
+            annotated, in_cnt, lib_sum = self._annotate_library(items, refresh=False)
+            return {
+                "ok": True,
+                "query": title,
+                "source": source or "all",
+                "items": annotated,
+                "in_library_count": in_cnt,
+                "lib_summary": lib_sum,
+            }
         except Exception as e:
             return {"ok": False, "query": title, "source": source or "all", "items": [], "msg": f"搜索失败：{e}"}
 
