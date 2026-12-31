@@ -63,6 +63,10 @@
     mpDetailStream: null,
     mpDetailItem: null,
     mpDetailTorrents: [],
+    mpSearchScope: "all",
+    mpDetailScope: "all",
+    mpSearchLimit: 30,
+    mpDetailLimit: 30,
   };
 
   function esc(str) {
@@ -3602,13 +3606,39 @@
     if (prev && counts.has(prev)) selectEl.value = prev;
   }
 
+  function updateMpScopePills(containerEl, rawList, currentScope, onChange) {
+    if (!containerEl) return;
+    const seasonCnt = (rawList || []).filter((x) => x.is_season_pack).length;
+    const epCnt = (rawList || []).filter((x) => x.is_episode_item).length;
+    if (seasonCnt === 0 && epCnt === 0) {
+      containerEl.classList.add("hidden");
+      containerEl.innerHTML = "";
+      return;
+    }
+    containerEl.classList.remove("hidden");
+    const opts = [
+      ["all", `全部 (${rawList.length})`],
+      ...(seasonCnt > 0 ? [["season", `仅整季/全集 (${seasonCnt})`]] : []),
+      ...(epCnt > 0 ? [["episode", `仅分集 (${epCnt})`]] : []),
+    ];
+    containerEl.innerHTML = opts
+      .map(([k, lbl]) => `<button type="button" class="pill-btn ${currentScope === k ? "active" : ""}" data-scope="${k}">${esc(lbl)}</button>`)
+      .join("");
+    containerEl.querySelectorAll(".pill-btn").forEach((b) =>
+      b.addEventListener("click", () => onChange(b.dataset.scope))
+    );
+  }
+
   function applyMpTorrentFilters(rawList, cfg) {
     let list = (rawList || []).map((item, origIdx) => ({ item, origIdx }));
+    if (cfg.scope === "season") list = list.filter(({ item }) => item.is_season_pack);
+    else if (cfg.scope === "episode") list = list.filter(({ item }) => item.is_episode_item);
     if (cfg.site) list = list.filter(({ item }) => (item.site_name || "") === cfg.site);
     if (cfg.free) list = list.filter(({ item }) => item.is_free);
+    if (cfg.zh) list = list.filter(({ item }) => item.has_zh_sub);
     if (cfg.pix) {
       list = list.filter(({ item }) => {
-        const hay = `${item.pix || ""} ${item.edition || ""} ${item.title || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
+        const hay = `${item.pix || ""} ${item.res_type || ""} ${item.edition || ""} ${item.title || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
         if (cfg.pix === "4k") return /2160p|\b4k\b|uhd/.test(hay);
         if (cfg.pix === "1080p") return /1080[pi]/.test(hay);
         if (cfg.pix === "remux") return /remux|bdmv|原盘/.test(hay);
@@ -3618,11 +3648,16 @@
     if (cfg.kw) {
       const q = cfg.kw.toLowerCase();
       list = list.filter(({ item }) =>
-        `${item.site_name} ${item.title} ${item.description} ${(item.tags || []).join(" ")}`.toLowerCase().includes(q)
+        `${item.site_name} ${item.title} ${item.short_desc || ""} ${item.description} ${item.team || ""} ${item.ep_label || ""} ${(item.tags || []).join(" ")}`.toLowerCase().includes(q)
       );
     }
-    const sortBy = cfg.sort || "seeders";
+    const sortBy = cfg.sort || "smart";
     list.sort((a, b) => {
+      if (sortBy === "smart") {
+        const spDiff = (b.item.is_season_pack ? 1 : 0) - (a.item.is_season_pack ? 1 : 0);
+        if (spDiff !== 0) return spDiff;
+        return (b.item.seeders || 0) - (a.item.seeders || 0) || (b.item.size || 0) - (a.item.size || 0);
+      }
       if (sortBy === "size") return (b.item.size || 0) - (a.item.size || 0) || (b.item.seeders || 0) - (a.item.seeders || 0);
       if (sortBy === "pubdate") return String(b.item.pubdate || "").localeCompare(String(a.item.pubdate || "")) || (b.item.seeders || 0) - (a.item.seeders || 0);
       return (b.item.seeders || 0) - (a.item.seeders || 0) || (b.item.size || 0) - (a.item.size || 0);
@@ -3630,11 +3665,12 @@
     return list;
   }
 
-  function renderMpTorrentRows(tbodySel, rawList, sourceTag, filterCfg = {}, countBadgeEl = null) {
-    const tbody = $(tbodySel);
+  function renderMpTorrentCards(containerSel, rawList, sourceTag, filterCfg = {}, countBadgeEl = null, limit = 30, onShowMore = null) {
+    const box = $(containerSel);
+    if (!box) return;
     if (!rawList || !rawList.length) {
       if (countBadgeEl) countBadgeEl.textContent = "0";
-      tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">未搜索到站点资源</td></tr>`;
+      box.innerHTML = `<div class="empty-cell">未搜索到站点资源</div>`;
       return;
     }
     const filtered = applyMpTorrentFilters(rawList, filterCfg);
@@ -3642,30 +3678,66 @@
       countBadgeEl.textContent = filtered.length === rawList.length ? String(rawList.length) : `${filtered.length} / ${rawList.length}`;
     }
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">当前筛选条件下无匹配种子（共 ${rawList.length} 条，放宽上方筛选可见）</td></tr>`;
+      box.innerHTML = `<div class="empty-cell">当前筛选条件下无匹配种子（共 ${rawList.length} 条，放宽上方筛选即可显示）</div>`;
       return;
     }
-    tbody.innerHTML = filtered
-      .map(({ item: t, origIdx }) => {
-        const promo = t.volume_factor
-          ? `<span class="badge ${t.is_free ? "badge-green" : "badge-amber"}">${esc(t.volume_factor)}</span>`
-          : "";
-        const tags = (t.tags || []).map((tg) => `<span class="badge badge-neutral">${esc(tg)}</span>`).join(" ");
-        return `<tr>
-          <td><strong>${esc(t.site_name || "-")}</strong></td>
-          <td>
-            <div style="font-weight:600;word-break:break-all">${esc(t.title)}</div>
-            ${t.description ? `<div class="sub-path" style="white-space:normal">${esc(t.description)}</div>` : ""}
-            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${promo} ${tags}</div>
-          </td>
-          <td class="mono">${fmtBytes(t.size, 1)}</td>
-          <td class="mono"><span class="text-green">↑${t.seeders || 0}</span> / ${t.peers || 0}</td>
-          <td><button class="btn btn-primary btn-sm btn-mp-dl" data-src="${sourceTag}" data-idx="${origIdx}">MP 下载</button></td>
-        </tr>`;
-      })
-      .join("");
 
-    tbody.querySelectorAll(".btn-mp-dl").forEach((b) =>
+    const visible = filtered.slice(0, limit);
+    const remain = filtered.length - visible.length;
+
+    box.innerHTML =
+      visible
+        .map(({ item: t, origIdx }) => {
+          const badges = [];
+          badges.push(`<span class="mp-tag mp-tag-site">${esc(t.site_name || "-")}</span>`);
+          if (t.ep_label) {
+            badges.push(`<span class="mp-tag ${t.is_season_pack ? "mp-tag-season" : "mp-tag-ep"}">${esc(t.ep_label)}</span>`);
+          }
+          if (t.pix) {
+            const is4k = /2160|4k/i.test(t.pix);
+            badges.push(`<span class="mp-tag ${is4k ? "mp-tag-4k" : "mp-tag-hd"}">${is4k ? "4K · " + esc(t.pix) : esc(t.pix)}</span>`);
+          }
+          if (t.effect) badges.push(`<span class="mp-tag mp-tag-hdr">${esc(t.effect)}</span>`);
+          if (t.res_type) badges.push(`<span class="mp-tag mp-tag-spec">${esc(t.res_type)}</span>`);
+          if (t.vcodec) badges.push(`<span class="mp-tag mp-tag-spec">${esc(t.vcodec)}</span>`);
+          if (t.acodec) badges.push(`<span class="mp-tag mp-tag-spec">${esc(t.acodec)}</span>`);
+          (t.labels || []).slice(0, 2).forEach((lb) => {
+            if (/中字|国语|中配|粤语/.test(lb)) badges.push(`<span class="mp-tag mp-tag-zh">${esc(lb)}</span>`);
+          });
+          if (t.team) badges.push(`<span class="mp-tag mp-tag-team">${esc(t.team)}</span>`);
+          if (t.volume_factor) {
+            badges.push(`<span class="mp-tag ${t.is_free ? "mp-tag-free" : "mp-tag-promo"}">${esc(t.volume_factor)}</span>`);
+          }
+
+          const primaryText = t.short_desc || t.title;
+          const shortDate = t.pubdate ? String(t.pubdate).slice(5, 10) : "";
+
+          return `<article class="mp-res-card ${t.is_season_pack ? "is-season" : ""}">
+            <div class="mp-res-main">
+              <div class="mp-res-badges">${badges.join("")}</div>
+              <div class="mp-res-summary">${esc(primaryText)}</div>
+              <div class="mp-res-raw" title="点击展开完整原始种名：${esc(t.title)}">${esc(t.title)}</div>
+            </div>
+            <div class="mp-res-side">
+              <div class="mp-res-stats">
+                <div class="mp-res-size">${fmtBytes(t.size, 1)}</div>
+                <div class="mp-res-peers"><span class="text-green">↑${t.seeders || 0}</span> / ${t.peers || 0}${shortDate ? ` · ${esc(shortDate)}` : ""}</div>
+              </div>
+              <button class="btn btn-primary btn-sm mp-dl-btn btn-mp-dl" data-src="${sourceTag}" data-idx="${origIdx}">MP 下载</button>
+            </div>
+          </article>`;
+        })
+        .join("") +
+      (remain > 0
+        ? `<div class="mp-res-more"><button type="button" class="btn btn-secondary btn-sm btn-mp-more">展开更多（当前显示 ${visible.length} / ${filtered.length} 条）</button></div>`
+        : "");
+
+    box.querySelectorAll(".mp-res-raw").forEach((el) =>
+      el.addEventListener("click", () => el.classList.toggle("expanded"))
+    );
+    box.querySelector(".btn-mp-more")?.addEventListener("click", () => onShowMore?.());
+
+    box.querySelectorAll(".btn-mp-dl").forEach((b) =>
       b.addEventListener("click", async () => {
         const src = b.dataset.src;
         const idx = Number(b.dataset.idx);
@@ -3736,20 +3808,46 @@
 
   function getSearchTabFilterCfg() {
     return {
+      scope: state.mpSearchScope || "all",
       site: $("#mp-sf-site")?.value || "",
       pix: $("#mp-sf-pix")?.value || "",
-      sort: $("#mp-sf-sort")?.value || "seeders",
+      sort: $("#mp-sf-sort")?.value || "smart",
       free: Boolean($("#mp-sf-free")?.checked),
+      zh: Boolean($("#mp-sf-zh")?.checked),
       kw: ($("#mp-sf-kw")?.value || "").trim(),
     };
   }
 
   function rerenderMpSearchTorrents() {
-    renderMpTorrentRows("#mp-search-torrents-tbody", state.mpSearchTorrents, "search", getSearchTabFilterCfg(), $("#mp-search-torrents-cnt"));
+    updateMpScopePills($("#mp-sf-scope-pills"), state.mpSearchTorrents, state.mpSearchScope, (sc) => {
+      state.mpSearchScope = sc;
+      state.mpSearchLimit = 30;
+      rerenderMpSearchTorrents();
+    });
+    renderMpTorrentCards(
+      "#mp-search-torrents-list",
+      state.mpSearchTorrents,
+      "search",
+      getSearchTabFilterCfg(),
+      $("#mp-search-torrents-cnt"),
+      state.mpSearchLimit,
+      () => {
+        state.mpSearchLimit += 50;
+        rerenderMpSearchTorrents();
+      }
+    );
   }
 
-  ["#mp-sf-site", "#mp-sf-pix", "#mp-sf-sort", "#mp-sf-free"].forEach((s) => $(s)?.addEventListener("change", rerenderMpSearchTorrents));
-  $("#mp-sf-kw")?.addEventListener("input", rerenderMpSearchTorrents);
+  ["#mp-sf-site", "#mp-sf-pix", "#mp-sf-sort", "#mp-sf-free", "#mp-sf-zh"].forEach((s) =>
+    $(s)?.addEventListener("change", () => {
+      state.mpSearchLimit = 30;
+      rerenderMpSearchTorrents();
+    })
+  );
+  $("#mp-sf-kw")?.addEventListener("input", () => {
+    state.mpSearchLimit = 30;
+    rerenderMpSearchTorrents();
+  });
 
   function stopMpSearchStream(userCancelled = false) {
     if (state.mpSearchStream) {
@@ -3777,6 +3875,8 @@
       $("#mp-search-progress").classList.add("hidden");
       $("#mp-search-torrents-card").classList.remove("hidden");
       state.mpSearchTorrents = res.items || [];
+      state.mpSearchScope = "all";
+      state.mpSearchLimit = 30;
       $("#mp-search-torrents-title").textContent = "MoviePilot 上次搜索缓存";
       updateSiteFilterDropdown($("#mp-sf-site"), state.mpSearchTorrents);
       rerenderMpSearchTorrents();
@@ -3825,9 +3925,12 @@
     $("#mp-search-prog-pct").textContent = "0%";
     $("#mp-search-prog-bar").style.width = "4%";
     $("#mp-search-torrents-title").textContent = `PT 站点搜索：${q}`;
-    $("#mp-search-torrents-tbody").innerHTML = `<tr><td colspan="5" class="empty-cell">正在实时接收站点返回的种子（最快 1~2 秒出首批结果）...</td></tr>`;
+    $("#mp-search-torrents-list").innerHTML = `<div class="empty-cell">正在实时接收站点返回的种子（最快 1~2 秒出首批结果）...</div>`;
     state.mpSearchTorrents = [];
+    state.mpSearchScope = "all";
+    state.mpSearchLimit = 30;
     updateSiteFilterDropdown($("#mp-sf-site"), []);
+    updateMpScopePills($("#mp-sf-scope-pills"), [], "all", () => {});
     $("#mp-search-torrents-cnt").textContent = "0";
     btn.disabled = true;
     btn.textContent = "检索中...";
@@ -3866,7 +3969,7 @@
         $("#mp-search-meta").textContent = msg;
         toast(msg, "warn");
         if (!state.mpSearchTorrents.length) {
-          $("#mp-search-torrents-tbody").innerHTML = `<tr><td colspan="5" class="empty-cell">${esc(msg)}</td></tr>`;
+          $("#mp-search-torrents-list").innerHTML = `<div class="empty-cell">${esc(msg)}</div>`;
         }
         stopMpSearchStream(false);
       },
@@ -3997,9 +4100,10 @@
 
         <div id="mp-det-torrents-wrap" class="hidden" style="margin-top:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-            <div style="display:flex;align-items:center;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <h4 style="margin:0;font-size:14px">站点匹配资源</h4>
               <span class="badge badge-neutral" id="mp-det-torrents-cnt">0</span>
+              <div class="pill-bar hidden" id="mp-df-scope-pills"></div>
             </div>
             <div class="filter-bar">
               <select id="mp-df-site" class="input-sm"><option value="">全部站点</option></select>
@@ -4010,41 +4114,65 @@
                 <option value="remux">REMUX</option>
               </select>
               <select id="mp-df-sort" class="input-sm">
+                <option value="smart" selected>智能排序（整季优先）</option>
                 <option value="seeders">按做种数</option>
                 <option value="size">按大小</option>
                 <option value="pubdate">按发布时间</option>
               </select>
               <label class="checkbox-inline"><input type="checkbox" id="mp-df-free" /><span>仅 Free</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="mp-df-zh" /><span>含中字</span></label>
               <input id="mp-df-kw" type="text" class="input-sm" placeholder="筛选..." style="width:120px" />
             </div>
           </div>
-          <div class="table-wrap">
-            <table class="data-table compact-table">
-              <thead>
-                <tr><th style="width:90px">站点</th><th>种子标题 / 规格</th><th style="width:84px">大小</th><th style="width:80px">做种</th><th style="width:88px">操作</th></tr>
-              </thead>
-              <tbody id="mp-det-torrents-tbody"></tbody>
-            </table>
-          </div>
+          <div id="mp-det-torrents-list" class="mp-res-list"></div>
         </div>
       </div>`;
     $("#mp-detail-modal").classList.remove("hidden");
 
+    state.mpDetailScope = "all";
+    state.mpDetailLimit = 30;
     if (state.mpSites.length) renderMpSiteBar($("#mp-det-site-bar"));
     else loadMpSites();
 
     const getDetFilter = () => ({
+      scope: state.mpDetailScope || "all",
       site: $("#mp-df-site")?.value || "",
       pix: $("#mp-df-pix")?.value || "",
-      sort: $("#mp-df-sort")?.value || "seeders",
+      sort: $("#mp-df-sort")?.value || "smart",
       free: Boolean($("#mp-df-free")?.checked),
+      zh: Boolean($("#mp-df-zh")?.checked),
       kw: ($("#mp-df-kw")?.value || "").trim(),
     });
-    const rerenderDet = () =>
-      renderMpTorrentRows("#mp-det-torrents-tbody", state.mpDetailTorrents, "detail", getDetFilter(), $("#mp-det-torrents-cnt"));
+    const rerenderDet = () => {
+      updateMpScopePills($("#mp-df-scope-pills"), state.mpDetailTorrents, state.mpDetailScope, (sc) => {
+        state.mpDetailScope = sc;
+        state.mpDetailLimit = 30;
+        rerenderDet();
+      });
+      renderMpTorrentCards(
+        "#mp-det-torrents-list",
+        state.mpDetailTorrents,
+        "detail",
+        getDetFilter(),
+        $("#mp-det-torrents-cnt"),
+        state.mpDetailLimit,
+        () => {
+          state.mpDetailLimit += 50;
+          rerenderDet();
+        }
+      );
+    };
 
-    ["#mp-df-site", "#mp-df-pix", "#mp-df-sort", "#mp-df-free"].forEach((s) => $(s)?.addEventListener("change", rerenderDet));
-    $("#mp-df-kw")?.addEventListener("input", rerenderDet);
+    ["#mp-df-site", "#mp-df-pix", "#mp-df-sort", "#mp-df-free", "#mp-df-zh"].forEach((s) =>
+      $(s)?.addEventListener("change", () => {
+        state.mpDetailLimit = 30;
+        rerenderDet();
+      })
+    );
+    $("#mp-df-kw")?.addEventListener("input", () => {
+      state.mpDetailLimit = 30;
+      rerenderDet();
+    });
 
     $("#btn-mp-det-sub")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -4085,9 +4213,12 @@
       $("#mp-det-prog-pct").textContent = "0%";
       $("#mp-det-prog-bar").style.width = "4%";
       $("#mp-det-torrents-wrap").classList.remove("hidden");
-      $("#mp-det-torrents-tbody").innerHTML = `<tr><td colspan="5" class="empty-cell">正在接收站点渐进式返回（最快 1~2 秒出结果）...</td></tr>`;
+      $("#mp-det-torrents-list").innerHTML = `<div class="empty-cell">正在接收站点渐进式返回（最快 1~2 秒出结果）...</div>`;
       state.mpDetailTorrents = [];
+      state.mpDetailScope = "all";
+      state.mpDetailLimit = 30;
       updateSiteFilterDropdown($("#mp-df-site"), []);
+      updateMpScopePills($("#mp-df-scope-pills"), [], "all", () => {});
       $("#mp-det-torrents-cnt").textContent = "0";
 
       const q = new URLSearchParams();
@@ -4141,8 +4272,8 @@
         onError(msg) {
           if ($("#mp-det-prog-text")) $("#mp-det-prog-text").textContent = msg;
           toast(msg, "warn");
-          if (!state.mpDetailTorrents.length && $("#mp-det-torrents-tbody")) {
-            $("#mp-det-torrents-tbody").innerHTML = `<tr><td colspan="5" class="empty-cell">${esc(msg)}</td></tr>`;
+          if (!state.mpDetailTorrents.length && $("#mp-det-torrents-list")) {
+            $("#mp-det-torrents-list").innerHTML = `<div class="empty-cell">${esc(msg)}</div>`;
           }
           stopMpDetailStream(false);
         },

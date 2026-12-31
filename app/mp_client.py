@@ -191,7 +191,50 @@ class MPClient:
         }
 
     @staticmethod
-    def _normalize_torrent(ctx):
+    def _clean_torrent_desc(desc):
+        """Extract clean, high-signal Chinese summary from noisy PT subtitle strings."""
+        raw = (desc or "").strip()
+        if not raw:
+            return ""
+        # Collect bracket tags like [国语/中字], [简繁英软字幕], [4K版] before stripping cast/director boilerplate
+        bracket_tags = []
+        for m in re.finditer(r"[\[\【]([^\]\】]{1,28})[\]\】]", raw):
+            tag = m.group(1).strip()
+            if tag and tag not in bracket_tags:
+                bracket_tags.append(tag)
+        # Remove bracket tags from inline parsing to avoid duplication
+        body = re.sub(r"[\[\【][^\]\】]{1,28}[\]\】]", " ", raw)
+        parts = [p.strip() for p in re.split(r"\s*[|｜]\s*", body) if p.strip()]
+        kept = []
+        noise_re = re.compile(r"^(?:导演|主演|演员|编剧|类型|制片|地区|国家|语言|上映|首播|片长|豆瓣|IMDb|评分|简介)\s*[:：]", re.IGNORECASE)
+        for idx, seg in enumerate(parts):
+            if noise_re.match(seg):
+                continue
+            # Strip inline trailing cast/director clauses without pipe separator
+            seg = re.sub(r"\s+(?:导演|主演|类型)\s*[:：].*$", "", seg).strip()
+            if not seg:
+                continue
+            # For the first title/alias segment like "余红旧事/余红/野火春风/于洪", keep only the primary title (and any episode info)
+            if idx == 0 and "/" in seg:
+                sub = [x.strip() for x in seg.split("/") if x.strip()]
+                if sub:
+                    seg = sub[0]
+            # Drop segments that look purely like actor name lists (e.g. "马伊琍 / 王佳佳 / 张哲华")
+            if idx > 0 and seg.count("/") >= 2 and not re.search(r"(集|4K|HDR|1080|2160|音轨|字幕|国语|粤语|中字|杜比|全景|原盘|版)", seg, re.IGNORECASE):
+                continue
+            if seg and seg not in kept:
+                kept.append(seg)
+        for t in bracket_tags:
+            # Skip redundant alias brackets if already present in kept
+            if "/" in t and kept and t.split("/")[0].strip() in kept[0]:
+                continue
+            if not any(t in k for k in kept):
+                kept.append(t)
+        summary = " · ".join(kept[:5]).strip()
+        return summary[:140] + ("…" if len(summary) > 140 else "")
+
+    @classmethod
+    def _normalize_torrent(cls, ctx):
         if not isinstance(ctx, dict):
             return None
         ti = ctx.get("torrent_info") or {}
@@ -200,19 +243,71 @@ class MPClient:
         title = (ti.get("title") or "").strip()
         if not title:
             return None
+        desc = (ti.get("description") or "").strip()
+        pix = str(mi.get("resource_pix") or "").strip()
+        res_type = str(mi.get("resource_type") or "").strip()
+        effect = str(mi.get("resource_effect") or "").strip()
+        team = str(mi.get("resource_team") or "").strip()
+        vcodec = str(mi.get("video_encode") or "").strip()
+        acodec = str(mi.get("audio_encode") or "").strip()
+        edition = str(mi.get("edition") or "").strip()
+
+        # Labels from MoviePilot site parser (e.g., 中字, 中配, 4k, hdr10)
+        raw_labels = ti.get("labels") or []
+        labels = []
+        for lb in (raw_labels if isinstance(raw_labels, list) else []):
+            s = str(lb or "").strip()
+            if s and s.lower() not in ("4k", "2160p", "1080p") and s not in labels:
+                labels.append(s)
+        hay_cn = f"{title} {desc} {' '.join(labels)}"
+        has_zh_sub = bool(re.search(r"(中字|中文字幕|简繁|双语字幕|特效字幕|内封中|硬字幕|软字幕|CHS|CHT|Sub)", hay_cn, re.IGNORECASE))
+        has_zh_audio = bool(re.search(r"(中配|国语|国粤|粤语|Mandarin|Cantonese)", hay_cn, re.IGNORECASE))
+        if has_zh_sub and not any("中字" in x for x in labels):
+            labels.insert(0, "中字")
+        if has_zh_audio and not any(k in x for x in labels for k in ("国语", "中配", "粤语")):
+            labels.append("国语")
+
+        # Season / Episode scope detection
+        se_str = str(mi.get("season_episode") or "").strip()
+        b_season = mi.get("begin_season")
+        b_ep = mi.get("begin_episode")
+        e_ep = mi.get("end_episode")
+        full_ep_m = re.search(r"(全\s*\d+\s*集|全集|全季|完结)", desc)
+        partial_ep_m = re.search(r"(第\s*\d+\s*[-~至到]\s*\d+\s*集|第\s*\d+\s*集)", desc)
+        is_season_pack = False
+        is_episode_item = False
+        ep_label = ""
+        if b_season is not None or se_str or full_ep_m or partial_ep_m:
+            s_prefix = f"S{int(b_season):02d}" if b_season is not None else ""
+            if b_ep is not None:
+                is_episode_item = True
+                if e_ep is not None and e_ep != b_ep:
+                    ep_label = f"{s_prefix} E{int(b_ep):02d}-E{int(e_ep):02d}".strip()
+                else:
+                    ep_label = f"{s_prefix} E{int(b_ep):02d}".strip()
+            elif partial_ep_m and not full_ep_m:
+                is_episode_item = True
+                ep_label = f"{s_prefix} {partial_ep_m.group(1).replace(' ', '')}".strip()
+            else:
+                is_season_pack = True
+                if full_ep_m:
+                    ep_label = f"{s_prefix} {full_ep_m.group(1).replace(' ', '')}".strip()
+                else:
+                    ep_label = f"{s_prefix} 整季".strip() if s_prefix else "整季合集"
+
         tags = []
-        for k in ("resource_pix", "resource_type", "edition", "video_encode", "audio_encode"):
-            val = mi.get(k)
-            if val and str(val) not in tags:
-                tags.append(str(val))
-        vf = str(ti.get("volume_factor") or "")
+        for val in (pix, res_type, effect, vcodec, acodec):
+            if val and val not in tags:
+                tags.append(val)
+        vf = str(ti.get("volume_factor") or "").strip()
         dlf = ti.get("downloadvolumefactor")
         is_free = (dlf == 0 or dlf == 0.0) or ("free" in vf.lower()) or ("免费" in vf)
         return {
             "site_id": ti.get("site"),
             "site_name": ti.get("site_name") or "",
             "title": title,
-            "description": ti.get("description") or "",
+            "description": desc,
+            "short_desc": cls._clean_torrent_desc(desc),
             "size": int(ti.get("size") or 0),
             "seeders": int(ti.get("seeders") or 0),
             "peers": int(ti.get("peers") or 0),
@@ -220,8 +315,19 @@ class MPClient:
             "is_free": is_free,
             "pubdate": ti.get("pubdate") or "",
             "page_url": ti.get("page_url") or "",
-            "pix": str(mi.get("resource_pix") or ""),
-            "edition": str(mi.get("edition") or ""),
+            "pix": pix,
+            "res_type": res_type,
+            "effect": effect,
+            "team": team,
+            "vcodec": vcodec,
+            "acodec": acodec,
+            "edition": edition,
+            "labels": labels[:4],
+            "has_zh_sub": has_zh_sub,
+            "season_episode": se_str,
+            "ep_label": ep_label,
+            "is_season_pack": is_season_pack,
+            "is_episode_item": is_episode_item,
             "tags": tags,
             "media_info": mdi,
             "torrent_info": ti,

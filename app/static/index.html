@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NAS Hub · 聚合控制台</title>
-  <link rel="stylesheet" href="/style.css?v=1.8.1" />
+  <link rel="stylesheet" href="/style.css?v=1.8.2" />
 </head>
 <body>
   <!-- Login Overlay -->
@@ -1468,9 +1468,10 @@
         <div id="mp-search-grid" class="mp-poster-grid"></div>
         <div id="mp-search-torrents-card" class="card hidden" style="margin-top:14px">
           <div class="card-header" style="flex-wrap:wrap;gap:10px">
-            <div style="display:flex;align-items:center;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <h3 id="mp-search-torrents-title">站点搜索结果</h3>
               <span class="badge badge-neutral" id="mp-search-torrents-cnt">0</span>
+              <div class="pill-bar hidden" id="mp-sf-scope-pills"></div>
             </div>
             <div class="filter-bar" id="mp-search-t-filters">
               <select id="mp-sf-site" class="input-sm"><option value="">全部站点</option></select>
@@ -1481,27 +1482,18 @@
                 <option value="remux">REMUX / 原盘</option>
               </select>
               <select id="mp-sf-sort" class="input-sm">
+                <option value="smart" selected>智能排序（整季优先）</option>
                 <option value="seeders">按做种数</option>
                 <option value="size">按文件大小</option>
                 <option value="pubdate">按发布时间</option>
               </select>
               <label class="checkbox-inline"><input type="checkbox" id="mp-sf-free" /><span>仅 Free</span></label>
-              <input id="mp-sf-kw" type="text" class="input-sm" placeholder="筛标题/HDR/字幕组..." style="width:150px" />
+              <label class="checkbox-inline"><input type="checkbox" id="mp-sf-zh" /><span>含中字</span></label>
+              <input id="mp-sf-kw" type="text" class="input-sm" placeholder="筛制作组/HDR/集数..." style="width:150px" />
             </div>
           </div>
-          <div class="card-body table-wrap">
-            <table class="data-table compact-table">
-              <thead>
-                <tr>
-                  <th style="width:92px">站点</th>
-                  <th>种子标题 / 规格</th>
-                  <th style="width:86px">大小</th>
-                  <th style="width:84px">做种/下载</th>
-                  <th style="width:92px">操作</th>
-                </tr>
-              </thead>
-              <tbody id="mp-search-torrents-tbody"></tbody>
-            </table>
+          <div class="card-body">
+            <div id="mp-search-torrents-list" class="mp-res-list"></div>
           </div>
         </div>
       </div>
@@ -1866,7 +1858,7 @@
             </div>
           </div>
           <div class="form-group">
-            <label>第一步：复制自包含安装命令到 VPS 终端以 root 粘贴执行（无需访问 NAS 公网地址）</label>
+            <label>第一步：复制自包含安装命令到 VPS 终端以 root 粘贴执行（无需访问 NAS_DOMAIN）</label>
             <textarea id="vp-pull-cmd" rows="4" readonly placeholder="正在生成命令..."></textarea>
           </div>
           <div class="btn-row" style="margin-bottom:14px">
@@ -1895,7 +1887,7 @@
 
         <!-- Mode B: Push Mode (IPv6 / Dual-Stack VPS) -->
         <div id="vp-pane-push" class="subtab-pane">
-          <p class="subtitle" style="margin-bottom:14px">纯 Python 3 零依赖常驻服务（内存 &lt;10MB），VPS 无需开放任何端口，每 5 秒加密上报。要求 VPS 本身具备可访问 NAS 上报地址的网络通道。</p>
+          <p class="subtitle" style="margin-bottom:14px">纯 Python 3 零依赖常驻服务（内存 &lt;10MB），VPS 无需开放任何端口，每 5 秒加密上报。要求 VPS 本身具备 <strong>IPv6 网络</strong>以访问 <code>your-nas.example.com:29529</code>。</p>
           <div class="filter-bar" style="margin-bottom:12px">
             <div class="form-group" style="flex:1;min-width:160px;margin:0">
               <label>探针 ID（英文/数字）</label>
@@ -1975,6 +1967,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/app.js?v=1.8.1"></script>
+  <script src="/app.js?v=1.8.2"></script>
 </body>
 </html>

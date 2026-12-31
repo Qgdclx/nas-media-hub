@@ -28,7 +28,7 @@ from sysmon import SystemMonitor
 from tissue_client import TissueClient
 from vpn_client import VPS_AGENT_SCRIPT, VPNMonitor
 
-APP_VERSION = "1.8.1"
+APP_VERSION = "1.8.2"
 PORT = int(os.environ.get("PORT", "29529"))
 CMS_BASE = os.environ.get("CMS_BASE", "http://127.0.0.1:29527").rstrip("/")
 CMS_USER = os.environ.get("CMS_USER", "admin")
@@ -341,7 +341,7 @@ class HubHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate" if rel_path.endswith(".html") else "no-cache")
             self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(data)
